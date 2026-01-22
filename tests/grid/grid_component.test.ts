@@ -1,4 +1,4 @@
-import { Spreadsheet, TransportService } from "../../src";
+import { Spreadsheet,TransportService } from "../../src";
 import { CellComposerStore } from "../../src/components/composer/composer/cell_composer_store";
 import { ComposerFocusStore } from "../../src/components/composer/composer_focus_store";
 import { resetTimeoutDuration } from "../../src/components/helpers/touch_handlers_hook";
@@ -18,7 +18,7 @@ import {
   MIN_CELL_TEXT_MARGIN,
   SCROLLBAR_WIDTH,
 } from "../../src/constants";
-import { buildSheetLink, toCartesian, toZone, zoneToXc } from "../../src/helpers";
+import { buildSheetLink,toCartesian,toZone,zoneToXc } from "../../src/helpers";
 import { handleCopyPasteResult } from "../../src/helpers/ui/paste_interactive";
 import { createEmptyWorkbookData } from "../../src/migrations/data";
 import { Model } from "../../src/model";
@@ -27,12 +27,12 @@ import { Store } from "../../src/store_engine";
 import { ClientFocusStore } from "../../src/stores/client_focus_store";
 import { HighlightStore } from "../../src/stores/highlight_store";
 import { NotificationStore } from "../../src/stores/notification_store";
-import { Align, ClipboardMIMEType } from "../../src/types";
+import { Align,ClipboardMIMEType } from "../../src/types";
 import { SpreadsheetChildEnv } from "../../src/types/spreadsheet_env";
 import { xmlEscape } from "../../src/xlsx/helpers/xml_helpers";
 import { FileStore } from "../__mocks__/mock_file_store";
 import { MockTransportService } from "../__mocks__/transport_service";
-import { MockClipboardData, getClipboardEvent } from "../test_helpers/clipboard";
+import { MockClipboardData,getClipboardEvent } from "../test_helpers/clipboard";
 import {
   addEqualCf,
   addIconCF,
@@ -97,6 +97,7 @@ import {
   getStyle,
 } from "../test_helpers/getters_helpers";
 import {
+  addToRegistry,
   flattenHighlightRange,
   getPlugin,
   mockChart,
@@ -107,6 +108,7 @@ import {
   typeInComposerGrid,
 } from "../test_helpers/helpers";
 import { extendMockGetBoundingClientRect } from "../test_helpers/mock_helpers";
+import { functionRegistry} from "../../src/functions/function_registry";
 
 jest.mock("../../src/helpers/figures/images/image_provider", () =>
   require("../__mocks__/mock_image_provider")
@@ -1029,6 +1031,20 @@ describe("Grid component", () => {
     test("pressing Ctrl+K opens the link editor", async () => {
       await keyDown({ key: "k", ctrlKey: true });
       expect(fixture.querySelector(".o-link-editor")).not.toBeNull();
+    });
+
+    test("pressing F9 triggers a full re-evaluation of all cells", async () => {
+      let value = 1;
+      addToRegistry(functionRegistry, "GETVALUE", {
+        description: "Get value",
+        compute: () => value,
+        args: [],
+      });
+      setCellContent(model, "A1", "=GETVALUE()");
+      expect(getEvaluatedCell(model, "A1").value).toBe(1);
+      value = 2;
+      await keyDown({ key: "F9" });
+      expect(getEvaluatedCell(model, "A1").value).toBe(2);
     });
 
     test("Filter icon is correctly rendered", () => {
