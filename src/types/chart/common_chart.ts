@@ -15,6 +15,8 @@ export interface CommonChartDefinition<T extends string | Range = Range> {
   readonly axesDesign?: AxesDesign;
   readonly showValues?: boolean;
   readonly humanize?: boolean;
+  readonly annotationText?: string;
+  readonly annotationLink?: string;
 }
 
 export interface NonDataSourceBaseChartDefinition {
@@ -22,4 +24,6 @@ export interface NonDataSourceBaseChartDefinition {
   readonly background?: Color;
   readonly humanize?: boolean;
   readonly dataSource?: undefined; // doesn't use a data source. Explicitly declaring the key ensures that `dataSource` can be safely accessed on the `ChartDefinition` union without TypeScript errors.
+  readonly annotationText?: string;
+  readonly annotationLink?: string;
 }
