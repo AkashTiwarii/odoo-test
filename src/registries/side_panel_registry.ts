@@ -15,12 +15,11 @@ import { RemoveDuplicatesPanel } from "../components/side_panel/remove_duplicate
 import { SettingsPanel } from "../components/side_panel/settings/settings_panel";
 import { SidePanelState } from "../components/side_panel/side_panel/side_panel_store";
 import { SplitIntoColumnsPanel } from "../components/side_panel/split_to_columns_panel/split_to_columns_panel";
-import { TablePanel } from "../components/side_panel/table_panel/table_panel";
+import { TablePanel, TablePanelProps } from "../components/side_panel/table_panel/table_panel";
 import {
   TableStyleEditorPanel,
   TableStyleEditorPanelProps,
 } from "../components/side_panel/table_style_editor_panel/table_style_editor_panel";
-import { getTableTopLeft } from "../helpers/table_helpers";
 import { _t } from "../translation";
 import { ConditionalFormat } from "../types/conditional_formatting";
 import { Getters } from "../types/getters";
@@ -127,14 +126,13 @@ sidePanelRegistry.add("ColumnStats", {
 sidePanelRegistry.add("TableSidePanel", {
   title: _t("Edit table"),
   Body: TablePanel,
-  computeState: (getters: Getters) => {
-    const table = getters.getFirstTableInSelection();
-    if (!table || table.isPivotTable) {
+  computeState: (getters: Getters, props: TablePanelProps) => {
+    const sheetId = props.table.range.sheetId;
+    const table = getters.getCoreTableById(sheetId, props.table.id);
+    if (!table) {
       return { isOpen: false };
     }
-
-    const coreTable = getters.getCoreTable(getTableTopLeft(table));
-    return { isOpen: true, props: { table: coreTable }, key: table.id };
+    return { isOpen: true, props: { ...props, table }, key: props.table.id };
   },
 });
 
