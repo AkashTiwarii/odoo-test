@@ -15,7 +15,6 @@ import {
   BACKGROUND_HEADER_ACTIVE_COLOR,
   BACKGROUND_HEADER_SELECTED_COLOR,
   CANVAS_SHIFT,
-  CELL_BORDER_COLOR,
   DEFAULT_CELL_HEIGHT,
   DEFAULT_CELL_WIDTH,
   HEADER_HEIGHT,
@@ -57,6 +56,7 @@ import {
   setFormulaVisibility,
   setGridLinesVisibility,
   setSelection,
+  setSheetBackground,
   setSheetviewSize,
   setZoneBorders,
 } from "../test_helpers/commands_helpers";
@@ -1667,7 +1667,7 @@ describe("renderer", () => {
     // Default Model displaying grid lines
     strokeColors = [];
     drawGridRenderer(ctx);
-    expect(strokeColors).toContain(toHex(CELL_BORDER_COLOR));
+    expect(strokeColors).toContain(toHex("#E2E3E3"));
     expect(strokeColors).toContain(toHex(SELECTION_BORDER_COLOR));
 
     // model without grid lines
@@ -2475,5 +2475,26 @@ describe("renderer", () => {
     drawGridRenderer(ctx);
 
     expect(strokeRectCalls.length).toBe(baseNumberOfStrokeRect - 4);
+  });
+
+  test("can draw a sheet with a custom background color", () => {
+    const { drawGridRenderer, model } = setRenderer(new Model(), [
+      "Background",
+      "Headers",
+      "Selection",
+    ]);
+
+    setCellContent(model, "A1", "1");
+    setSheetBackground(model, "Sheet1", "#F2B2B7");
+    const ctx = new MockGridRenderingContext(model, 500, 300, {}, "nodeCanvas");
+    model.dispatch("RESIZE_SHEETVIEW", {
+      width: 500 - HEADER_HEIGHT,
+      height: 300 - HEADER_WIDTH,
+      gridOffsetX: HEADER_WIDTH,
+      gridOffsetY: HEADER_HEIGHT,
+    });
+
+    drawGridRenderer(ctx);
+    expect(ctx.screenshot()).toMatchImageSnapshot();
   });
 });

@@ -6,7 +6,6 @@ import {
   BACKGROUND_HEADER_COLOR,
   BACKGROUND_HEADER_SELECTED_COLOR,
   CANVAS_SHIFT,
-  CELL_BORDER_COLOR,
   DATA_VALIDATION_CHIP_MARGIN,
   DEFAULT_FONT,
   FROZEN_PANE_BORDER_COLOR,
@@ -18,7 +17,7 @@ import {
   MIN_CELL_TEXT_MARGIN,
   TEXT_HEADER_COLOR,
 } from "../constants";
-import { blendColors } from "../helpers/color";
+import { blendColors, setColorAlpha } from "../helpers/color";
 import { numberToLetters } from "../helpers/coordinates";
 import { formatHasRepeatedChar } from "../helpers/format/format";
 import { deepCopy, deepEquals } from "../helpers/misc";
@@ -203,8 +202,7 @@ export class GridRenderer extends DisposableStore {
     const { ctx, viewports } = renderingContext;
     const { width, height } = viewports.getSheetViewDimensionWithHeaders();
 
-    // white background
-    ctx.fillStyle = "#ffffff";
+    ctx.fillStyle = this.getBackgroundColor(renderingContext);
     ctx.fillRect(0, 0, width + CANVAS_SHIFT, height + CANVAS_SHIFT);
   }
 
@@ -217,12 +215,15 @@ export class GridRenderer extends DisposableStore {
     const inset = areGridLinesVisible ? 0.1 * thinLineWidth : 0;
 
     if (areGridLinesVisible) {
+      const baseGridColor = "#CECFCF";
+      const background = this.getBackgroundColor(renderingContext);
+      const blendedGridColor = blendColors(baseGridColor + "aa", background + "50");
+      ctx.strokeStyle = setColorAlpha(blendedGridColor, 1);
+      ctx.lineWidth = thinLineWidth;
       for (const box of boxes) {
         if (box.style.hideGridLines) {
           continue;
         }
-        ctx.strokeStyle = CELL_BORDER_COLOR;
-        ctx.lineWidth = thinLineWidth;
         ctx.strokeRect(box.x + inset, box.y + inset, box.width - 2 * inset, box.height - 2 * inset);
       }
     }
@@ -232,8 +233,8 @@ export class GridRenderer extends DisposableStore {
     const { ctx } = renderingContext;
     for (const box of boxes) {
       const style = box.style;
-      if (style.fillColor && style.fillColor !== "#ffffff") {
-        ctx.fillStyle = style.fillColor || "#ffffff";
+      if (style.fillColor && style.fillColor !== this.getBackgroundColor(renderingContext)) {
+        ctx.fillStyle = style.fillColor;
         // We shift the canvas by CANVAS_SHIFT to avoid blurry lines (lines are drawn between pixels), but fillRect
         // are drawn at the exact pixel position, so we need to compensate this shift here. We also want to extend
         // the fill by 1px to draw over the gridLines.
@@ -251,7 +252,10 @@ export class GridRenderer extends DisposableStore {
         ctx.fillRect(box.x, box.y, width, box.height);
       }
       if (box.overlayColor) {
-        ctx.fillStyle = blendColors(style.fillColor || "#ffffff", box.overlayColor);
+        ctx.fillStyle = blendColors(
+          style.fillColor || this.getBackgroundColor(renderingContext),
+          box.overlayColor
+        );
         ctx.fillRect(
           box.x - CANVAS_SHIFT,
           box.y - CANVAS_SHIFT,
@@ -304,7 +308,7 @@ export class GridRenderer extends DisposableStore {
             (box.clipRect?.x || box.x + box.width / 2 - box.content.width / 2) + thinLineWidth / 2;
           width = clipWidth - 2 * thinLineWidth;
         }
-        ctx.fillStyle = "#ffffff";
+        ctx.fillStyle = this.getBackgroundColor(renderingContext);
         ctx.fillRect(x, y, width, height);
       }
     }
@@ -514,6 +518,10 @@ export class GridRenderer extends DisposableStore {
     ctx.textBaseline = "middle";
     ctx.lineWidth = thinLineWidth;
     ctx.strokeStyle = "#333";
+
+    // Top-left corner background
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, HEADER_WIDTH, HEADER_HEIGHT);
 
     // Columns headers background
     for (const col of visibleCols) {
@@ -1058,5 +1066,9 @@ export class GridRenderer extends DisposableStore {
         this.animations.set(box.id, animation);
       }
     }
+  }
+
+  private getBackgroundColor(renderingContext: GridRenderingContext) {
+    return this.getters.getSheet(renderingContext.sheetId).backgroundColor || "#ffffff";
   }
 }

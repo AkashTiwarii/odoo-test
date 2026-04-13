@@ -44,10 +44,10 @@
       </div>
     </Ripple>
     <ColorPicker
-      t-if="state.pickerOpened"
+      t-if="state.openedPicker"
       anchorRect="colorPickerAnchorRect"
       onColorPicked.bind="onColorPicked"
-      currentColor="props.currentColor"
+      currentColor="this.state.currentPickerColor"
     />
   </t>
 </templates>
