@@ -7,10 +7,22 @@ import { Color } from "../../../../types/misc";
 export interface ChartShowValuesPluginOptions {
   type: AllChartType;
   showValues: boolean;
+  showTotals?: boolean;
   background: (value: number | string, dataset: ChartMeta, index: number) => Color | undefined;
   horizontal?: boolean;
   callback: (value: number | string, dataset: ChartMeta, index: number) => string;
 }
+
+type StackedTotalLabel = {
+  totalValue: number;
+  xPosition: number;
+  yPosition: number;
+  dataset: ChartMeta;
+  dataPointIndex: number;
+};
+
+const LABEL_GAP = 3;
+const LABEL_MIN_SPACING = 13;
 
 declare module "chart.js" {
   interface PluginOptionsByType<TType extends ChartType> {
@@ -22,7 +34,7 @@ declare module "chart.js" {
 export const chartShowValuesPlugin: Plugin = {
   id: "chartShowValuesPlugin",
   afterDatasetsDraw(chart: any, args, options: ChartShowValuesPluginOptions) {
-    if (!options.showValues) {
+    if (!options.showValues && !options.showTotals) {
       return;
     }
     const drawData = chart._metasets?.[0]?.data;
@@ -74,18 +86,35 @@ function drawTextWithBackground(text: string, x: number, y: number, ctx: CanvasR
   ctx.fillText(text, x, y);
 }
 
+function drawStackedTotalLabel(
+  total: StackedTotalLabel,
+  displayValue: string,
+  xPosition: number,
+  yPosition: number,
+  options: ChartShowValuesPluginOptions,
+  ctx: CanvasRenderingContext2D
+) {
+  const background = options.background(total.totalValue, total.dataset, total.dataPointIndex);
+  ctx.fillStyle = chartFontColor(background);
+  ctx.strokeStyle = background || "#ffffff";
+  drawTextWithBackground(displayValue, xPosition, yPosition, ctx);
+}
+
 function drawLineOrBarOrRadarChartValues(
   chart: any,
   options: ChartShowValuesPluginOptions,
   ctx: CanvasRenderingContext2D
 ) {
+  const textHeight = globalThis.Chart?.defaults.font.size ?? 12; // ChartJS default text height
   const textsPositions: Record<number, number[]> = {};
+  const stackedTotals: StackedTotalLabel[] = [];
   for (const dataset of chart._metasets) {
     if (isTrendLineAxis(dataset.xAxisID) || dataset.hidden) {
       continue;
     }
 
     const yAxisScale = chart.scales[dataset.yAxisID];
+    const yZeroLine = yAxisScale.getPixelForValue(0);
     for (let i = 0; i < dataset._parsed.length; i++) {
       const parsedValue = dataset._parsed[i];
       const value = Number(chart.config.type === "radar" ? parsedValue.r : parsedValue.y);
@@ -95,13 +124,33 @@ function drawLineOrBarOrRadarChartValues(
       const point = dataset.data[i];
       const xPosition = point.x;
 
+      // Collect one total per stacked category while we already loop over the bars.
+      if (dataset.type === "bar" && options.showTotals) {
+        if (!stackedTotals[i]) {
+          stackedTotals[i] = {
+            totalValue: 0,
+            xPosition,
+            yPosition: yZeroLine,
+            dataset,
+            dataPointIndex: i,
+          };
+        }
+        const total = stackedTotals[i];
+        total.totalValue += value;
+        if (value > 0 && point.y < total.yPosition) {
+          total.yPosition = point.y;
+        }
+      }
+
+      if (!options.showValues) {
+        continue;
+      }
+
       let yPosition = 0;
       if (chart.config.type === "line" || chart.config.type === "radar") {
         yPosition = value < 0 ? point.y + 10 : point.y - 10;
       } else {
-        const yZeroLine = yAxisScale.getPixelForValue(0);
         const distanceFromAxisOrigin = Math.abs(yZeroLine - point.y);
-        const textHeight = globalThis.Chart?.defaults.font.size ?? 12; // ChartJS default text height
 
         if (distanceFromAxisOrigin < textHeight) {
           yPosition = value < 0 ? yZeroLine + textHeight / 2 : yZeroLine - textHeight / 2;
@@ -115,8 +164,9 @@ function drawLineOrBarOrRadarChartValues(
         textsPositions[xPosition] = [];
       }
       for (const otherPosition of textsPositions[xPosition] || []) {
-        if (Math.abs(otherPosition - yPosition) < 13) {
-          yPosition = value < 0 ? otherPosition + 13 : otherPosition - 13;
+        if (Math.abs(otherPosition - yPosition) < LABEL_MIN_SPACING) {
+          yPosition =
+            value < 0 ? otherPosition + LABEL_MIN_SPACING : otherPosition - LABEL_MIN_SPACING;
         }
       }
       textsPositions[xPosition].push(yPosition);
@@ -126,6 +176,36 @@ function drawLineOrBarOrRadarChartValues(
       const valueToDisplay = options.callback(Number(value), dataset, i);
       drawTextWithBackground(valueToDisplay, xPosition, yPosition, ctx);
     }
+  }
+
+  if (options.showTotals) {
+    drawVerticalStackedBarChartTotals(stackedTotals, textsPositions, textHeight, options, ctx);
+  }
+}
+
+function drawVerticalStackedBarChartTotals(
+  stackedTotals: StackedTotalLabel[],
+  textsPositions: Record<number, number[]>,
+  textHeight: number,
+  options: ChartShowValuesPluginOptions,
+  ctx: CanvasRenderingContext2D
+) {
+  for (const total of stackedTotals) {
+    const xPosition = total.xPosition;
+    let yPosition = total.yPosition - textHeight / 2 - LABEL_GAP;
+
+    if (!textsPositions[xPosition]) {
+      textsPositions[xPosition] = [];
+    }
+    for (const otherPosition of textsPositions[xPosition]) {
+      if (Math.abs(otherPosition - yPosition) < LABEL_MIN_SPACING) {
+        yPosition = otherPosition - LABEL_MIN_SPACING;
+      }
+    }
+    textsPositions[xPosition].push(yPosition);
+
+    const displayValue = options.callback(total.totalValue, total.dataset, total.dataPointIndex);
+    drawStackedTotalLabel(total, displayValue, xPosition, yPosition, options, ctx);
   }
 }
 
@@ -185,11 +265,13 @@ function drawHorizontalBarChartValues(
   options: ChartShowValuesPluginOptions,
   ctx: CanvasRenderingContext2D
 ) {
+  const fontSize = globalThis.Chart?.defaults.font.size ?? 12; // ChartJS default text height
   const textsPositions: Record<number, number[]> = {};
+  const stackedTotals: StackedTotalLabel[] = [];
 
   for (const dataset of chart._metasets) {
-    if (isTrendLineAxis(dataset.xAxisID)) {
-      return; // ignore trend lines
+    if (isTrendLineAxis(dataset.xAxisID) || dataset.hidden) {
+      continue;
     }
     const xAxisScale = chart.scales[dataset.xAxisID];
     const xZeroLine = xAxisScale.getPixelForValue(0);
@@ -199,23 +281,40 @@ function drawHorizontalBarChartValues(
       if (isNaN(value)) {
         continue;
       }
-      const displayValue = options.callback(value, dataset, i);
       const point = dataset.data[i];
 
+      // Collect one total per stacked category while we already loop over the bars.
+      if (options.showTotals) {
+        if (!stackedTotals[i]) {
+          stackedTotals[i] = {
+            totalValue: 0,
+            xPosition: xZeroLine,
+            yPosition: point.y,
+            dataset,
+            dataPointIndex: i,
+          };
+        }
+        const total = stackedTotals[i];
+        total.totalValue += value;
+        if (value > 0 && point.x > total.xPosition) {
+          total.xPosition = point.x;
+        }
+      }
+
+      if (!options.showValues) {
+        continue;
+      }
+
+      const displayValue = options.callback(value, dataset, i);
+
       const yPosition = point.y;
-      const textWidth = computeTextWidth(
-        ctx,
-        displayValue,
-        { fontSize: globalThis.Chart?.defaults.font.size ?? 12 },
-        "px"
-      );
+      const textWidth = computeTextWidth(ctx, displayValue, { fontSize }, "px");
       const distanceFromAxisOrigin = Math.abs(point.x - xZeroLine);
 
-      const PADDING = 3;
       let xPosition: number;
       if (distanceFromAxisOrigin < textWidth) {
         xPosition =
-          value < 0 ? xZeroLine - textWidth / 2 - PADDING : xZeroLine + textWidth / 2 + PADDING;
+          value < 0 ? xZeroLine - textWidth / 2 - LABEL_GAP : xZeroLine + textWidth / 2 + LABEL_GAP;
       } else {
         xPosition = value < 0 ? point.x + point.width / 2 : point.x - point.width / 2;
       }
@@ -227,7 +326,9 @@ function drawHorizontalBarChartValues(
       for (const otherPosition of textsPositions[yPosition]) {
         if (Math.abs(otherPosition - xPosition) < textWidth) {
           xPosition =
-            value < 0 ? otherPosition - textWidth - PADDING : otherPosition + textWidth + PADDING;
+            value < 0
+              ? otherPosition - textWidth - LABEL_GAP
+              : otherPosition + textWidth + LABEL_GAP;
         }
       }
       textsPositions[yPosition].push(xPosition);
@@ -236,6 +337,37 @@ function drawHorizontalBarChartValues(
       ctx.fillStyle = options.background(Number(value), dataset, i) || "#ffffff";
       drawTextWithBackground(displayValue, xPosition, yPosition, ctx);
     }
+  }
+
+  if (options.showTotals) {
+    drawHorizontalBarChartTotals(stackedTotals, textsPositions, fontSize, options, ctx);
+  }
+}
+
+function drawHorizontalBarChartTotals(
+  stackedTotals: StackedTotalLabel[],
+  textsPositions: Record<number, number[]>,
+  fontSize: number,
+  options: ChartShowValuesPluginOptions,
+  ctx: CanvasRenderingContext2D
+) {
+  for (const total of stackedTotals) {
+    const yPosition = total.yPosition;
+    const displayValue = options.callback(total.totalValue, total.dataset, total.dataPointIndex);
+    const textWidth = computeTextWidth(ctx, displayValue, { fontSize }, "px");
+    let xPosition = total.xPosition + textWidth / 2 + LABEL_GAP;
+
+    if (!textsPositions[yPosition]) {
+      textsPositions[yPosition] = [];
+    }
+    for (const otherPosition of textsPositions[yPosition]) {
+      if (Math.abs(otherPosition - xPosition) < textWidth) {
+        xPosition = otherPosition + textWidth + LABEL_GAP;
+      }
+    }
+    textsPositions[yPosition].push(xPosition);
+
+    drawStackedTotalLabel(total, displayValue, xPosition, yPosition, options, ctx);
   }
 }
 

@@ -7,6 +7,7 @@ export interface BarChartDefinition<T extends string | Range = Range>
   readonly type: "bar";
   readonly stacked: boolean;
   readonly horizontal?: boolean;
+  readonly showTotals?: boolean;
   readonly zoomable?: boolean;
 }
 

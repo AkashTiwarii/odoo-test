@@ -1,6 +1,7 @@
 import { BarChartDefinition } from "../../../../types/chart/bar_chart";
 import { DispatchResult } from "../../../../types/commands";
 import { UID } from "../../../../types/misc";
+import { ChartShowTotals } from "../building_blocks/show_totals/show_totals";
 import { GenericZoomableChartDesignPanel } from "../zoomable_chart/design_panel";
 
 interface Props {
@@ -12,6 +13,10 @@ interface Props {
 
 export class BarChartDesignPanel extends GenericZoomableChartDesignPanel<Props> {
   static template = "o-spreadsheet-BarChartDesignPanel";
+  static components = {
+    ...GenericZoomableChartDesignPanel.components,
+    ChartShowTotals,
+  };
   get isZoomable() {
     return !this.props.definition.horizontal;
   }

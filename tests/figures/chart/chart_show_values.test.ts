@@ -117,4 +117,45 @@ describe("Chart show value", () => {
     const runtime = model.getters.getChartRuntime("chartId") as BarChartRuntime;
     expect(drawChartOnNodeCanvas(runtime)).toMatchImageSnapshot();
   });
+
+  test("Can show totals on a stacked bar chart", () => {
+    const model = createModelFromGrid({ A1: "10", B1: "12", C1: "8", A2: "100", B2: "1", C2: "1" });
+    const definition: Partial<BarChartDefinition<string>> & { type: "bar" } = {
+      type: "bar",
+      ...toChartDataSource({
+        dataSets: [{ dataRange: "A1:A2" }, { dataRange: "B1:B2" }, { dataRange: "C1:C2" }],
+        dataSetsHaveTitle: false,
+      }),
+      showValues: true,
+      showTotals: true,
+      stacked: true,
+      title: { text: "" },
+      legendPosition: "none",
+    };
+    createChart(model, definition, "chartId");
+
+    const runtime = model.getters.getChartRuntime("chartId") as BarChartRuntime;
+    expect(drawChartOnNodeCanvas(runtime)).toMatchImageSnapshot();
+  });
+
+  test("Can show totals next to values on a horizontal stacked bar chart", () => {
+    const model = createModelFromGrid({ A1: "79", B1: "1" });
+    const definition: Partial<BarChartDefinition<string>> & { type: "bar" } = {
+      type: "bar",
+      ...toChartDataSource({
+        dataSets: [{ dataRange: "A1" }, { dataRange: "B1" }],
+        dataSetsHaveTitle: false,
+      }),
+      showValues: true,
+      showTotals: true,
+      stacked: true,
+      horizontal: true,
+      title: { text: "" },
+      legendPosition: "none",
+    };
+    createChart(model, definition, "chartId");
+
+    const runtime = model.getters.getChartRuntime("chartId") as BarChartRuntime;
+    expect(drawChartOnNodeCanvas(runtime)).toMatchImageSnapshot();
+  });
 });
