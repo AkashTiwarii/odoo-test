@@ -17,6 +17,8 @@ import { getBoundingRectAsPOJO, getRefBoundingRect } from "../../helpers/dom_hel
 import { MenuPopover, MenuState } from "../../menu_popover/menu_popover";
 import { ChartAnimationStore } from "../chart/chartJs/chartjs_animation_store";
 import { ChartDashboardMenu } from "../chart/chart_dashboard_menu/chart_dashboard_menu";
+import { HTMLContentDescr } from "../html_table/html_content_store";
+import { HTMLGridContent } from "../html_table/html_table";
 
 interface Props {
   figureUI: FigureUI;
@@ -33,7 +35,7 @@ export class CarouselFigure extends Component<Props, SpreadsheetChildEnv> {
     isFullScreen: { type: Boolean, optional: true },
     openContextMenu: { type: Function, optional: true },
   };
-  static components = { ChartDashboardMenu, MenuPopover };
+  static components = { ChartDashboardMenu, MenuPopover, HTMLGridContent };
 
   private carouselTabsRef = useRef("carouselTabs");
   private carouselTabsDropdownRef = useRef("carouselTabsDropdown");
@@ -49,11 +51,12 @@ export class CarouselFigure extends Component<Props, SpreadsheetChildEnv> {
     this.fullScreenFigureStore = useStore(FullScreenFigureStore);
 
     useEffect(() => {
-      if (this.selectedCarouselItem?.type === "carouselDataView") {
-        this.props.editFigureStyle?.({ "pointer-events": "none" });
-      } else {
-        this.props.editFigureStyle?.({ "pointer-events": "auto" });
-      }
+      // ADRM TODO: remove editFigureStyle props ?
+      // if (this.selectedCarouselItem?.type === "carouselDataView") {
+      //   this.props.editFigureStyle?.({ "pointer-events": "none" });
+      // } else {
+      //   this.props.editFigureStyle?.({ "pointer-events": "auto" });
+      // }
       this.updateTabsVisibility();
     });
   }
@@ -202,6 +205,26 @@ export class CarouselFigure extends Component<Props, SpreadsheetChildEnv> {
     const target = event.currentTarget as HTMLElement;
     if (target) {
       this.props.openContextMenu?.(getBoundingRectAsPOJO(target));
+    }
+  }
+
+  get dataViewContent(): HTMLContentDescr {
+    const selectedItem = this.selectedCarouselItem;
+    if (selectedItem?.type !== "carouselDataView" || !selectedItem.range) {
+      throw new Error("Selected item is not a data view");
+    }
+    return {
+      contentZone: selectedItem.range.zone,
+      displayZone: selectedItem.range.zone,
+      title: undefined,
+      sheetId: selectedItem.range.sheetId,
+    };
+  }
+
+  onMouseWheel(ev: WheelEvent) {
+    const target = ev.currentTarget as HTMLElement;
+    if (target && target.scrollHeight > target.clientHeight) {
+      ev.stopPropagation();
     }
   }
 }

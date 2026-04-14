@@ -217,6 +217,37 @@ export class Spreadsheet extends Component<SpreadsheetProps, SpreadsheetChildEnv
 
     const render = batched(this.render.bind(this, true));
     onMounted(() => {
+      // setTimeout(() => {
+      //   if (!this.model.getters.isDashboard()) {
+      //     const a = topbarMenuRegistry
+      //       .get("file")
+      //       .children?.find((menu) => menu.name.toString().includes("dashboard"));
+      //     (a as any)?.execute?.(this.env);
+      //   }
+      // }, 50);
+
+      const sheetId = this.env.model.getters.getActiveSheetId();
+      const figureId = this.env.model.getters
+        .getFigures(sheetId)
+        .filter((figure) => figure.tag === "carousel")[0]?.id;
+      if (figureId) {
+        // this.env.model.dispatch("SELECT_FIGURE", { figureId: figureId });
+        // this.env.openSidePanel("CarouselPanel", { figureId: figureId });
+      }
+
+      // const chartId = this.env.model.getters.getFigures(sheetId)[0]?.id;
+      // if (chartId) {
+      //   this.env.model.dispatch("SELECT_FIGURE", { id: chartId });
+      //   this.sidePanel.open("ChartPanel");
+      //   setTimeout(() => {
+      //     document.querySelector<HTMLElement>(".o-panel-design")?.click();
+      //   }, 60);
+      // }
+
+      // const pivotId = this.model.getters.getPivotIds()[0];
+      // if (pivotId) {
+      //   this.sidePanel.open("PivotSidePanel", { pivotId: "1" });
+      // }
       this.bindModelEvents();
       this.checkViewportSize();
       stores.on("store-updated", this, render);

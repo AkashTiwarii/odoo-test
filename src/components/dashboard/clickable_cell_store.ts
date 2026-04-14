@@ -112,4 +112,12 @@ export class ClickableCellsStore extends SpreadsheetStore {
 
     return clickableRect;
   }
+
+  get clickableCellsGetter() {
+    return {
+      get: (position: CellPosition): CellClickableItem | undefined => {
+        return this.getClickableItem(position);
+      },
+    };
+  }
 }

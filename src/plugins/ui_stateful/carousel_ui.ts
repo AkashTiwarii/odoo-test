@@ -268,7 +268,7 @@ export class CarouselUIPlugin extends UIPlugin {
     });
   }
 
-  private getCarouselItemId(item: CarouselItem): UID {
+  getCarouselItemId(item: CarouselItem): UID {
     return item.type === "chart" ? item.chartId : "carouselDataView";
   }
 }

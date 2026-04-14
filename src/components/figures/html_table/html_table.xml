@@ -1,0 +1,33 @@
+<templates>
+  <t t-name="o-spreadsheet-HTMLGridContent">
+    <div
+      class="o-html-grid bg-white d-flex flex-column position-relative z-0"
+      t-att-style="containerStyle">
+      <div class="d-flex flex-column h-100">
+        <div
+          t-if="this.props.content.title"
+          class="o-html-grid-title border-bottom o-fw-bold"
+          t-att-style="titleStyle">
+          <span t-esc="this.props.content.title"/>
+        </div>
+        <div class="flex-grow-1">
+          <div class="o-html-grid-content d-grid h-100 w-100" t-att-style="gridStyle">
+            <div
+              t-foreach="this.positions"
+              t-as="position"
+              t-key="position_index"
+              class="overflow-hidden"
+              t-on-mouseenter="() => this.onMouseEnter(position)"
+              t-on-mouseleave="() => this.onMouseLeave(position)">
+              <HTMLCell
+                position="position"
+                hovered="this.isHovered(position)"
+                boundingZone="this.props.content.contentZone"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </t>
+</templates>
