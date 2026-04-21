@@ -2,7 +2,7 @@ import { Component, useRef, useState } from "@odoo/owl";
 import { chartComponentRegistry } from "../../../registries/chart_component_registry";
 import { ChartType } from "../../../types/chart/chart";
 import { FigureUI } from "../../../types/figure";
-import { CSSProperties, UID } from "../../../types/misc";
+import { CSSProperties, MenuMouseEvent, UID } from "../../../types/misc";
 import { Rect } from "../../../types/rendering";
 import { SpreadsheetChildEnv } from "../../../types/spreadsheet_env";
 import { getRefBoundingRect } from "../../helpers/dom_helpers";

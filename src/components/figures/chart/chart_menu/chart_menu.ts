@@ -1,12 +1,13 @@
 import { Component, useState } from "@odoo/owl";
 import { Action } from "../../../../actions/action";
 import { getChartMenuActions } from "../../../../actions/figure_menu_actions";
-import { BACKGROUND_CHART_COLOR } from "../../../../constants";
-import { Store, useStore } from "../../../../store_engine";
+import { useStore } from "../../../../store_engine/store_hooks";
 import { _t } from "../../../../translation";
-import { Rect, UID, ValueAndLabel } from "../../../../types";
 import { GeoChartDefinition } from "../../../../types/chart/geo_chart";
+import { UID } from "../../../../types/misc";
+import { Rect } from "../../../../types/rendering";
 import { SpreadsheetChildEnv } from "../../../../types/spreadsheet_env";
+import { Store } from "../../../../types/store_engine";
 import { FullScreenFigureStore } from "../../../full_screen_figure/full_screen_figure_store";
 import { getBoundingRectAsPOJO } from "../../../helpers/dom_helpers";
 import { InfoPopover } from "../../../info_popover/info_popover";
@@ -81,7 +82,7 @@ export class ChartMenu extends Component<Props, SpreadsheetChildEnv> {
 
   get backgroundColor() {
     const color = this.chartDefinition.background;
-    return "background-color: " + (color || BACKGROUND_CHART_COLOR);
+    return "background-color: " + (color || "#FFFFFF");
   }
 
   onClose() {

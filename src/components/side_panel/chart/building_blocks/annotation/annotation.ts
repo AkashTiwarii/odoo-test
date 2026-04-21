@@ -25,9 +25,13 @@ export class ChartAnnotation extends Component<
     });
   }
 
-  checkLength(ev: Event) {
+  checkLength(ev: InputEvent) {
     const currentLength = (ev.target as HTMLInputElement).innerText.length;
-    if (currentLength >= 2000) {
+    if (
+      currentLength >= 2000 &&
+      ev.inputType !== "deleteContentBackward" &&
+      ev.inputType !== "deleteContentForward"
+    ) {
       ev.preventDefault();
     }
   }
@@ -36,6 +40,7 @@ export class ChartAnnotation extends Component<
     const el = ev.target as HTMLInputElement;
     const text = el.innerText;
     if (text === "") {
+      // Clear all DOM children (like <br> or empty spans) to ensure the CSS :empty selector triggers and shows the placeholder.
       el.replaceChildren();
     }
     if (text.length > 2000) {

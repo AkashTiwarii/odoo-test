@@ -14,7 +14,7 @@
         t-on-focus="onFocus"
         t-on-input="onInput"
         t-on-keydown="onKeyDown"
-        maxlength="this.props.maxLength"
+        t-att-maxlength="this.props.maxLength"
       />
       <span
         t-if="props.errorMessage"
