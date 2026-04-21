@@ -4,17 +4,10 @@ import { ClipboardCellData, ClipboardOptions, ClipboardPasteTarget } from "../ty
 import { Border, CellPosition, HeaderIndex, UID, Zone } from "../types/misc";
 import { AbstractCellClipboardHandler } from "./abstract_cell_clipboard_handler";
 
-type ClipboardContent = {
-  borders: (Border | null)[][];
-};
-
-export class BorderClipboardHandler extends AbstractCellClipboardHandler<
-  ClipboardContent,
-  Border | null
-> {
+export class BorderClipboardHandler extends AbstractCellClipboardHandler<Border | null> {
   private queuedBordersToAdd: Record<string, Zone[]> = {};
 
-  copy(data: ClipboardCellData): ClipboardContent | undefined {
+  copy(data: ClipboardCellData): (Border | null)[][] | undefined {
     const sheetId = data.sheetId;
     if (data.zones.length === 0) {
       return;
@@ -30,20 +23,20 @@ export class BorderClipboardHandler extends AbstractCellClipboardHandler<
       }
       borders.push(bordersInRow);
     }
-    return { borders };
+    return borders;
   }
 
-  paste(target: ClipboardPasteTarget, content: ClipboardContent, options: ClipboardOptions) {
+  paste(target: ClipboardPasteTarget, content: (Border | null)[][], options: ClipboardOptions) {
     const sheetId = target.sheetId;
     if (options.pasteOption === "asValue") {
       return;
     }
     const zones = target.zones;
     if (!options.isCutOperation) {
-      this.pasteFromCopy(sheetId, zones, content.borders);
+      this.pasteFromCopy(sheetId, zones, content);
     } else {
       const { left, top } = zones[0];
-      this.pasteZone(sheetId, left, top, content.borders);
+      this.pasteZone(sheetId, left, top, content);
     }
 
     this.executeQueuedChanges(sheetId);

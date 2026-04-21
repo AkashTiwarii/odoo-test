@@ -28,20 +28,12 @@ interface TableCell {
   isWholeTableCopied?: boolean;
 }
 
-interface ClipboardContent {
-  tableCells: TableCell[][];
-  sheetId: UID;
-}
-
-export class TableClipboardHandler extends AbstractCellClipboardHandler<
-  ClipboardContent,
-  TableCell
-> {
+export class TableClipboardHandler extends AbstractCellClipboardHandler<TableCell> {
   copy(
     data: ClipboardCellData,
     isCutOperation: boolean,
     mode: ClipboardCopyOptions = "copyPaste"
-  ): ClipboardContent {
+  ): TableCell[][] {
     const sheetId = data.sheetId;
 
     const { rowsIndexes, columnsIndexes, zones } = data;
@@ -104,10 +96,7 @@ export class TableClipboardHandler extends AbstractCellClipboardHandler<
       }
     }
 
-    return {
-      tableCells,
-      sheetId: data.sheetId,
-    };
+    return tableCells;
   }
 
   /**
@@ -130,11 +119,11 @@ export class TableClipboardHandler extends AbstractCellClipboardHandler<
     };
   }
 
-  paste(target: ClipboardPasteTarget, content: ClipboardContent, options: ClipboardOptions) {
+  paste(target: ClipboardPasteTarget, content: TableCell[][], options: ClipboardOptions) {
     const zones = target.zones;
     const sheetId = target.sheetId;
     if (!options.isCutOperation) {
-      this.pasteFromCopy(sheetId, zones, content.tableCells, options);
+      this.pasteFromCopy(sheetId, zones, content, options);
     } else {
       this.pasteFromCut(sheetId, zones, content, options);
     }
@@ -143,21 +132,21 @@ export class TableClipboardHandler extends AbstractCellClipboardHandler<
   private pasteFromCut(
     sheetId: UID,
     target: Zone[],
-    content: ClipboardContent,
+    content: TableCell[][],
     options?: ClipboardOptions
   ) {
-    for (const row of content.tableCells) {
+    for (const row of content) {
       for (const tableCell of row) {
         if (tableCell.table) {
           this.dispatch("REMOVE_TABLE", {
-            sheetId: content.sheetId,
+            sheetId: options?.originSheetId ?? sheetId,
             target: [this.getters.getRangeFromRangeData(tableCell.table.range).zone],
           });
         }
       }
     }
     const selection = target[0];
-    this.pasteZone(sheetId, selection.left, selection.top, content.tableCells, options);
+    this.pasteZone(sheetId, selection.left, selection.top, content, options);
   }
 
   protected pasteZone(

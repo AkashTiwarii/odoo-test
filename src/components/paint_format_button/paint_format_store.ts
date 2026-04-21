@@ -114,7 +114,11 @@ export class PaintFormatStore extends SpreadsheetStore {
       this.clipboardHandlers,
       options
     );
-    applyClipboardHandlersPaste(this.clipboardHandlers, this.copiedData, pasteTarget, options);
+    applyClipboardHandlersPaste(this.clipboardHandlers, this.copiedData, pasteTarget, {
+      ...options,
+      originSheetId: this.copiedData.sheetId,
+      originZones: this.copiedData.zones,
+    });
     selectPastedZone(this.model.selection, target, selectedZones);
 
     if (this.status === "oneOff") {

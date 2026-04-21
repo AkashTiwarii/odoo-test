@@ -118,7 +118,103 @@ function getOSheetDataFromHTML(htmlDocument: Document) {
   const oSheetClipboardData = htmlDocument
     .querySelector("div")
     ?.getAttribute("data-osheet-clipboard");
-  return oSheetClipboardData && JSON.parse(oSheetClipboardData);
+  const parsed = oSheetClipboardData && JSON.parse(oSheetClipboardData);
+  return parsed && expandClipboardData(parsed);
+}
+
+/**
+ * Expand compact clipboard data back to the full format expected by
+ * clipboard handlers. The compact format (produced by ClipboardPlugin.getSheetData)
+ * stores handler data directly (flattened) and uses sparse 2D arrays.
+ *
+ * Handles two formats:
+ * - Old format: has top-level 'cells' key directly (won't be needed as soon as cross-version
+ *   compitiblity is droppen (see ADRM task))
+ * - New flat format: data.cell is an array (handler data is flat)
+ */
+function expandClipboardData(data: Record<string, any>): Record<string, any> {
+  // Old format: has top-level 'cells' key directly
+  if ("cells" in data && !data.cell) {
+    return data;
+  }
+
+  const sheetId = data.sheetId;
+
+  // New flat format: data.cell is an array (the cells directly)
+  if (Array.isArray(data.cell)) {
+    return expandFlatClipboardData(data, sheetId);
+  }
+
+  return data;
+}
+
+/**
+ * Expand new flat format where handler data is stored directly.
+ * data.cell = [[cell, cell], ...], data.border = { rows, cols, items }, etc.
+ */
+function expandFlatClipboardData(data: Record<string, any>, sheetId: string): Record<string, any> {
+  data.cell = data.cell.map((row: any[]) =>
+    row.map((cell: any) => {
+      if (!cell) {
+        return cell;
+      }
+      return {
+        ...cell,
+        evaluatedCell: {
+          value: cell.evaluatedCell?.value ?? null,
+          format: cell.evaluatedCell?.format,
+          formattedValue: cell.evaluatedCell?.value?.toString?.() ?? cell.content ?? "",
+        },
+      };
+    })
+  );
+
+  // Expand sparse 2D arrays for handlers that use them
+  const sparse2DHandlers = ["border", "merge", "conditionalFormat", "dataValidation", "table"];
+  for (const handlerName of sparse2DHandlers) {
+    const handlerData = data[handlerName];
+    if (handlerData?.items !== undefined) {
+      const defaultValue = getSparse2DDefaultValue(handlerName, sheetId);
+      data[handlerName] = expandSparse2DArray(handlerData, defaultValue);
+    }
+  }
+
+  return data;
+}
+
+function getSparse2DDefaultValue(handlerName: string, sheetId: string): any {
+  switch (handlerName) {
+    case "border":
+      return null;
+    case "merge":
+      return undefined;
+    case "conditionalFormat":
+      return { rules: [] };
+    case "dataValidation":
+      return { rule: undefined };
+    case "table":
+      return {};
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Reconstruct a full 2D array from a sparse { rows, cols, items } representation.
+ */
+function expandSparse2DArray<T>(
+  sparse: { rows: number; cols: number; items: { r: number; c: number; v: T }[] },
+  defaultValue: T
+): T[][] {
+  const array: T[][] = Array.from({ length: sparse.rows }, () =>
+    Array.from({ length: sparse.cols }, () =>
+      typeof defaultValue === "object" && defaultValue !== null ? { ...defaultValue } : defaultValue
+    )
+  );
+  for (const { r, c, v } of sparse.items) {
+    array[r][c] = v;
+  }
+  return array;
 }
 
 /**

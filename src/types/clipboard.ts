@@ -1,5 +1,5 @@
 import { AllowedImageMimeTypes, Image } from "./image";
-import { ClipboardCell, HeaderIndex, UID, Zone } from "./misc";
+import { HeaderIndex, UID, Zone } from "./misc";
 
 export enum ClipboardMIMEType {
   PlainText = "text/plain",
@@ -33,6 +33,8 @@ export interface ClipboardOptions {
   isCutOperation: boolean;
   pasteOption?: ClipboardPasteOptions;
   selectTarget?: boolean;
+  originSheetId?: UID;
+  originZones?: Zone[];
 }
 export type ClipboardPasteOptions = "onlyFormat" | "asValue";
 export type ClipboardCopyOptions = "copyPaste" | "shiftCells";
@@ -61,8 +63,6 @@ export type ClipboardPasteTarget = {
 
 export type MinimalClipboardData = {
   sheetId?: UID;
-  cells?: ClipboardCell[][];
-  zones?: Zone[];
   figureId?: UID;
   [key: string]: unknown;
 };

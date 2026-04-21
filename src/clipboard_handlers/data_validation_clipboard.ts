@@ -7,42 +7,35 @@ import { DataValidationRule } from "../types/data_validation";
 import { CellPosition, HeaderIndex, Maybe, UID, Zone } from "../types/misc";
 import { AbstractCellClipboardHandler } from "./abstract_cell_clipboard_handler";
 
-interface ClipboardDataValidationRule {
-  position: CellPosition;
-  rule: Maybe<DataValidationRule>;
-}
+type ClipboardDV =
+  | {
+      rule: Maybe<DataValidationRule>;
+    }
+  | undefined;
 
-interface ClipboardContent {
-  dvRules: Maybe<ClipboardDataValidationRule>[][];
-}
-
-export class DataValidationClipboardHandler extends AbstractCellClipboardHandler<
-  ClipboardContent,
-  Maybe<ClipboardDataValidationRule>
-> {
+export class DataValidationClipboardHandler extends AbstractCellClipboardHandler<ClipboardDV> {
   private queuedChanges: Record<
     UID,
     { toAdd: Zone[]; toRemove: Zone[]; rule: DataValidationRule }[]
   > = {};
 
-  copy(data: ClipboardCellData): ClipboardContent | undefined {
+  copy(data: ClipboardCellData): ClipboardDV[][] | undefined {
     const { rowsIndexes, columnsIndexes } = data;
     const sheetId = data.sheetId;
-    const dvRules: Maybe<ClipboardDataValidationRule>[][] = [];
+    const dvRules: ClipboardDV[][] = [];
 
     for (const row of rowsIndexes) {
-      const dvRuleInRow: Maybe<ClipboardDataValidationRule>[] = [];
+      const dvRuleInRow: ClipboardDV[] = [];
       for (const col of columnsIndexes) {
-        const position = { sheetId, col, row };
-        const rule = this.getters.getValidationRuleForCell(position);
-        dvRuleInRow.push({ position, rule });
+        const rule = this.getters.getValidationRuleForCell({ sheetId, col, row });
+        dvRuleInRow.push({ rule });
       }
       dvRules.push(dvRuleInRow);
     }
-    return { dvRules };
+    return dvRules;
   }
 
-  paste(target: ClipboardPasteTarget, clippedContent: ClipboardContent, options: ClipboardOptions) {
+  paste(target: ClipboardPasteTarget, clippedContent: ClipboardDV[][], options: ClipboardOptions) {
     this.queuedChanges = {};
     if (options.pasteOption) {
       return;
@@ -51,43 +44,56 @@ export class DataValidationClipboardHandler extends AbstractCellClipboardHandler
     const sheetId = target.sheetId;
 
     if (!options.isCutOperation) {
-      this.pasteFromCopy(sheetId, zones, clippedContent.dvRules);
+      this.pasteFromCopy(sheetId, zones, clippedContent, options);
     } else {
-      this.pasteFromCut(sheetId, zones, clippedContent);
+      this.pasteFromCut(sheetId, zones, clippedContent, options);
     }
     this.executeQueuedChanges();
   }
 
-  private pasteFromCut(sheetId: UID, target: Zone[], content: ClipboardContent) {
+  private pasteFromCut(
+    sheetId: UID,
+    target: Zone[],
+    content: ClipboardDV[][],
+    options: ClipboardOptions
+  ) {
     const selection = target[0];
-    this.pasteZone(sheetId, selection.left, selection.top, content.dvRules, {
-      isCutOperation: true,
-    });
+    this.pasteZone(sheetId, selection.left, selection.top, content, options);
   }
 
   pasteZone(
     sheetId: UID,
     col: HeaderIndex,
     row: HeaderIndex,
-    dvRules: Maybe<ClipboardDataValidationRule>[][],
+    dvRules: ClipboardDV[][],
     clipboardOptions?: ClipboardOptions
   ) {
     for (const [r, rowCells] of dvRules.entries()) {
       for (const [c, origin] of rowCells.entries()) {
-        const position = { col: col + c, row: row + r, sheetId };
-        this.pasteDataValidation(origin, position, clipboardOptions?.isCutOperation);
+        const target = { col: col + c, row: row + r, sheetId };
+        const originPosition = this.getOriginPosition(r, c, clipboardOptions);
+        this.pasteDataValidation(origin, target, originPosition, clipboardOptions?.isCutOperation);
       }
     }
   }
 
+  private getOriginPosition(r: number, c: number, options?: ClipboardOptions): CellPosition {
+    return {
+      col: (options?.originZones?.[0]?.left ?? 0) + c,
+      row: (options?.originZones?.[0]?.top ?? 0) + r,
+      sheetId: options?.originSheetId ?? "",
+    };
+  }
+
   private pasteDataValidation(
-    origin: Maybe<ClipboardDataValidationRule>,
+    origin: ClipboardDV,
     target: CellPosition,
+    originPosition: CellPosition,
     isCutOperation?: boolean
   ) {
     if (origin) {
       const zone = positionToZone(target);
-      const originZone = positionToZone(origin.position);
+      const originZone = positionToZone(originPosition);
       const rule = origin.rule;
       if (!rule) {
         const targetRule = this.getters.getValidationRuleForCell(target);
@@ -101,13 +107,13 @@ export class DataValidationClipboardHandler extends AbstractCellClipboardHandler
       if (isCutOperation) {
         toRemoveZone.push(originZone);
       }
-      if (origin.position.sheetId === target.sheetId) {
+      if (originPosition.sheetId === target.sheetId) {
         const copyToRule = this.getDataValidationRuleToCopyTo(target.sheetId, rule, false);
-        this.adaptDataValidationRule(origin.position.sheetId, copyToRule, [zone], toRemoveZone);
+        this.adaptDataValidationRule(originPosition.sheetId, copyToRule, [zone], toRemoveZone);
       } else {
-        const originRule = this.getters.getValidationRuleForCell(origin.position);
+        const originRule = this.getters.getValidationRuleForCell(originPosition);
         if (originRule) {
-          this.adaptDataValidationRule(origin.position.sheetId, originRule, [], toRemoveZone);
+          this.adaptDataValidationRule(originPosition.sheetId, originRule, [], toRemoveZone);
         }
         const copyToRule = this.getDataValidationRuleToCopyTo(target.sheetId, rule);
         this.adaptDataValidationRule(target.sheetId, copyToRule, [zone], []);
