@@ -71,9 +71,25 @@
             label="searchFormulasLabel"
             onChange.bind="searchFormulas"
           />
+          <t t-set="includeHiddenLabel">Include hidden results</t>
+          <Checkbox
+            value="searchOptions.includeHidden"
+            label="includeHiddenLabel"
+            onChange.bind="searchIncludeHidden"
+            className="'mb-1'"
+          />
         </div>
         <div class="o-matches-count mt-4" t-if="searchInfo.length">
           <ValidationMessages msgType="'info'" messages="searchInfo" singleBox="true"/>
+        </div>
+        <div
+          class="o-matches-count mt-4"
+          t-if="searchOptions.includeHidden and hiddenSheetsWithMatchesInfo.length">
+          <ValidationMessages
+            msgType="'info'"
+            messages="hiddenSheetsWithMatchesInfo"
+            singleBox="true"
+          />
         </div>
       </Section>
       <t t-if="!env.model.getters.isReadonly()">

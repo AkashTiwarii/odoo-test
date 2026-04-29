@@ -47,14 +47,26 @@ export class FindAndReplacePanel extends Component<Props, SpreadsheetChildEnv> {
   }
 
   get allSheetsMatchesCount() {
-    return _t("%s matches in all sheets", this.store.allSheetMatchesCount);
+    return !this.store.searchOptions.includeHidden
+      ? _t("%s matches in all sheets", this.store.allSheetMatchesCount)
+      : _t(
+          "%s matches in all sheets (%s are hidden)",
+          this.store.allSheetMatchesCount,
+          this.store.allSheetsHiddenMatchesCount
+        );
   }
 
   get currentSheetMatchesCount() {
-    return _t("%(matches)s matches in %(sheetName)s", {
-      matches: this.store.activeSheetMatchesCount,
-      sheetName: this.env.model.getters.getSheetName(this.env.model.getters.getActiveSheetId()),
-    });
+    return !this.store.searchOptions.includeHidden
+      ? _t("%(matches)s matches in %(sheetName)s", {
+          matches: this.store.activeSheetMatchesCount,
+          sheetName: this.env.model.getters.getSheetName(this.env.model.getters.getActiveSheetId()),
+        })
+      : _t("%(matches)s matches in %(sheetName)s (%(hidden)s are hidden)", {
+          matches: this.store.activeSheetMatchesCount,
+          sheetName: this.env.model.getters.getSheetName(this.env.model.getters.getActiveSheetId()),
+          hidden: this.store.activeSheetHiddenMatchesCount,
+        });
   }
 
   get specificRangeMatchesCount() {
@@ -79,6 +91,13 @@ export class FindAndReplacePanel extends Component<Props, SpreadsheetChildEnv> {
       this.currentSheetMatchesCount,
       this.allSheetsMatchesCount,
     ];
+  }
+
+  get hiddenSheetsWithMatchesInfo(): string[] {
+    const sheetNames = this.store.hiddenSheetsWithMatches.map((sheetId) =>
+      this.env.model.getters.getSheetName(sheetId)
+    );
+    return [_t("Additional matches in the following hidden sheets"), ...sheetNames];
   }
 
   setup() {
@@ -144,6 +163,10 @@ export class FindAndReplacePanel extends Component<Props, SpreadsheetChildEnv> {
 
   searchMatchCase(matchCase: boolean) {
     this.store.updateSearchOptions({ matchCase });
+  }
+
+  searchIncludeHidden(includeHidden: boolean) {
+    this.store.updateSearchOptions({ includeHidden });
   }
 
   changeSearchScope(searchScope: SearchOptions["searchScope"]) {

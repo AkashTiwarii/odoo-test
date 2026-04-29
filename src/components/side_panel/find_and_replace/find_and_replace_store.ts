@@ -2,7 +2,7 @@ import { getSearchRegex } from "../../../helpers/misc";
 import { isInside, positionToZone } from "../../../helpers/zones";
 import { HighlightProvider, HighlightStore } from "../../../stores/highlight_store";
 import { Command } from "../../../types/commands";
-import { CellPosition, Color, Highlight } from "../../../types/misc";
+import { CellPosition, Color, Highlight, UID } from "../../../types/misc";
 
 import { canonicalizeNumberContent } from "../../../helpers/locale";
 import { NotificationStore } from "../../../stores/notification_store";
@@ -36,6 +36,9 @@ export class FindAndReplaceStore extends SpreadsheetStore implements HighlightPr
   private allSheetsMatches: CellPosition[] = [];
   private activeSheetMatches: CellPosition[] = [];
   private specificRangeMatches: CellPosition[] = [];
+  private allSheetsHiddenMatches: CellPosition[] = [];
+  private activeSheetHiddenMatches: CellPosition[] = [];
+  hiddenSheetsWithMatches: UID[] = [];
 
   private currentSearchRegex: RegExp | null = null;
   private initialShowFormulaState: boolean;
@@ -56,6 +59,7 @@ export class FindAndReplaceStore extends SpreadsheetStore implements HighlightPr
     matchCase: false,
     exactMatch: false,
     searchFormulas: false,
+    includeHidden: false,
     searchScope: "activeSheet",
     specificRange: undefined,
   };
@@ -181,6 +185,14 @@ export class FindAndReplaceStore extends SpreadsheetStore implements HighlightPr
     return this.specificRangeMatches.length;
   }
 
+  get allSheetsHiddenMatchesCount(): number {
+    return this.allSheetsHiddenMatches.length;
+  }
+
+  get activeSheetHiddenMatchesCount(): number {
+    return this.activeSheetHiddenMatches.length;
+  }
+
   // ---------------------------------------------------------------------------
   // Search
   // ---------------------------------------------------------------------------
@@ -236,15 +248,30 @@ export class FindAndReplaceStore extends SpreadsheetStore implements HighlightPr
    */
   private findMatches() {
     const matches: CellPosition[] = [];
+    const sheetIdswithHiddenMatches: UID[] = [];
     if (this.toSearch) {
-      for (const sheetId of this.getters.getSheetIds()) {
+      for (const sheetId of this.getters.getVisibleSheetIds()) {
         matches.push(...this.findMatchesInSheet(sheetId));
+      }
+      for (const sheetId of this.getters.getInvisibleSheetIds()) {
+        const hiddenMatches = this.findMatchesInSheet(sheetId);
+        if (hiddenMatches.length) {
+          sheetIdswithHiddenMatches.push(sheetId);
+        }
       }
     }
 
     // set results
     this.allSheetsMatches = matches;
     this.activeSheetMatches = matches.filter(
+      (match) => match.sheetId === this.getters.getActiveSheetId()
+    );
+    this.allSheetsHiddenMatches = matches.filter((match) => {
+      const isColHidden = this.getters.isColHidden(match.sheetId, match.col);
+      const isRowHidden = this.getters.isRowHidden(match.sheetId, match.row);
+      return isColHidden || isRowHidden;
+    });
+    this.activeSheetHiddenMatches = this.allSheetsHiddenMatches.filter(
       (match) => match.sheetId === this.getters.getActiveSheetId()
     );
     if (this.searchOptions.specificRange) {
@@ -255,6 +282,7 @@ export class FindAndReplaceStore extends SpreadsheetStore implements HighlightPr
     } else {
       this.specificRangeMatches = [];
     }
+    this.hiddenSheetsWithMatches = sheetIdswithHiddenMatches;
   }
 
   private findMatchesInSheet(sheetId: string) {
@@ -266,7 +294,7 @@ export class FindAndReplaceStore extends SpreadsheetStore implements HighlightPr
       for (let col = left; col <= right; col++) {
         const isColHidden = this.getters.isColHidden(sheetId, col);
         const isRowHidden = this.getters.isRowHidden(sheetId, row);
-        if (isColHidden || isRowHidden) {
+        if (!this.searchOptions.includeHidden && (isColHidden || isRowHidden)) {
           continue;
         }
         const cellPosition: CellPosition = { sheetId, col, row };
