@@ -80,16 +80,12 @@
           />
         </div>
         <div class="o-matches-count mt-4" t-if="searchInfo.length">
-          <ValidationMessages msgType="'info'" messages="searchInfo" singleBox="true"/>
+          <ValidationMessages msgType="'info'" messages="searchInfo"/>
         </div>
         <div
           class="o-matches-count mt-4"
           t-if="searchOptions.includeHidden and hiddenSheetsWithMatchesInfo.length">
-          <ValidationMessages
-            msgType="'info'"
-            messages="hiddenSheetsWithMatchesInfo"
-            singleBox="true"
-          />
+          <ValidationMessages msgType="'info'" messages="hiddenSheetsWithMatchesInfo"/>
         </div>
       </Section>
       <t t-if="!env.model.getters.isReadonly()">

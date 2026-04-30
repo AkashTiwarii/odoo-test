@@ -5,7 +5,6 @@ import { SpreadsheetChildEnv } from "../../types/spreadsheet_env";
 interface Props {
   messages: string[];
   msgType: "warning" | "error" | "info";
-  singleBox?: boolean;
 }
 
 export class ValidationMessages extends Component<Props, SpreadsheetChildEnv> {
@@ -13,7 +12,6 @@ export class ValidationMessages extends Component<Props, SpreadsheetChildEnv> {
   static props = {
     messages: Array,
     msgType: String,
-    singleBox: { type: Boolean, optional: true },
   };
 
   get divClasses() {
@@ -24,9 +22,5 @@ export class ValidationMessages extends Component<Props, SpreadsheetChildEnv> {
       return "o-validation-info";
     }
     return "o-validation-error";
-  }
-
-  get alertBoxes(): string[][] {
-    return this.props.singleBox ? [this.props.messages] : this.props.messages.map((msg) => [msg]);
   }
 }
