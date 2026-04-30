@@ -47,26 +47,34 @@ export class FindAndReplacePanel extends Component<Props, SpreadsheetChildEnv> {
   }
 
   get allSheetsMatchesCount() {
-    return !this.store.searchOptions.includeHidden
-      ? _t("%s matches in all sheets", this.store.allSheetMatchesCount)
-      : _t(
-          "%s matches in all sheets (%s are hidden)",
-          this.store.allSheetMatchesCount,
-          this.store.allSheetsHiddenMatchesCount
-        );
+    const {
+      allSheetMatchesCount: count,
+      allSheetsHiddenMatchesCount: hidden,
+      searchOptions,
+    } = this.store;
+    const matchTerm = count === 1 ? _t("match") : _t("matches");
+    let label = _t("%(count)s %(matchTerm)s in all sheets", { count, matchTerm });
+    if (searchOptions.includeHidden) {
+      label += ` (${_t("%(hidden)s are hidden", { hidden })})`;
+    }
+    return label;
   }
 
   get currentSheetMatchesCount() {
-    return !this.store.searchOptions.includeHidden
-      ? _t("%(matches)s matches in %(sheetName)s", {
-          matches: this.store.activeSheetMatchesCount,
-          sheetName: this.env.model.getters.getSheetName(this.env.model.getters.getActiveSheetId()),
-        })
-      : _t("%(matches)s matches in %(sheetName)s (%(hidden)s are hidden)", {
-          matches: this.store.activeSheetMatchesCount,
-          sheetName: this.env.model.getters.getSheetName(this.env.model.getters.getActiveSheetId()),
-          hidden: this.store.activeSheetHiddenMatchesCount,
-        });
+    const {
+      activeSheetMatchesCount: count,
+      activeSheetHiddenMatchesCount: hidden,
+      searchOptions,
+    } = this.store;
+    const sheetName = this.env.model.getters.getSheetName(
+      this.env.model.getters.getActiveSheetId()
+    );
+    const matchStr = count === 1 ? _t("match") : _t("matches");
+    let label = _t("%(count)s %(matchStr)s in %(sheetName)s", { count, matchStr, sheetName });
+    if (searchOptions.includeHidden) {
+      label += ` (${_t("%(hidden)s are hidden", { hidden })})`;
+    }
+    return label;
   }
 
   get specificRangeMatchesCount() {
@@ -74,12 +82,20 @@ export class FindAndReplacePanel extends Component<Props, SpreadsheetChildEnv> {
     if (!range) {
       return "";
     }
+    const { activeSheetHiddenMatchesCount: hidden, searchOptions } = this.store;
     const { sheetId, zone } = range;
-    return _t("%(matches)s matches in range %(range)s of %(sheetName)s", {
-      matches: this.store.specificRangeMatchesCount,
+    const count = this.store.specificRangeMatchesCount;
+    const matchTerm = count === 1 ? _t("match") : _t("matches");
+    let label = _t("%(count)s %(matchTerm)s in range %(range)s of %(sheetName)s", {
+      count,
+      matchTerm,
       range: zoneToXc(zone),
       sheetName: this.env.model.getters.getSheetName(sheetId),
     });
+    if (searchOptions.includeHidden) {
+      label += ` (${_t("%(hidden)s are hidden", { hidden })})`;
+    }
+    return label;
   }
 
   get searchInfo(): string[] {
