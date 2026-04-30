@@ -29,7 +29,11 @@
 
       <Section class="'pt-0'">
         <t t-set="message">Those settings affect all users.</t>
-        <ValidationMessages messages="[message]" msgType="'info'"/>
+        <ValidationMessages msgType="'info'">
+          <t t-set-slot="info-text">
+            <t t-out="message"/>
+          </t>
+        </ValidationMessages>
       </Section>
     </div>
   </t>

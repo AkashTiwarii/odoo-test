@@ -10,8 +10,9 @@ interface Props {
 export class ValidationMessages extends Component<Props, SpreadsheetChildEnv> {
   static template = "o-spreadsheet-ValidationMessages";
   static props = {
-    messages: Array,
+    messages: { type: Array, optional: true },
     msgType: String,
+    slots: { type: Object, optional: true },
   };
 
   get divClasses() {

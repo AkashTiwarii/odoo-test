@@ -94,10 +94,13 @@ export class FindAndReplacePanel extends Component<Props, SpreadsheetChildEnv> {
   }
 
   get hiddenSheetsWithMatchesInfo(): string[] {
-    const sheetNames = this.store.hiddenSheetsWithMatches.map((sheetId) =>
+    return this.store.hiddenSheetsWithMatches.map((sheetId) =>
       this.env.model.getters.getSheetName(sheetId)
     );
-    return [_t("Additional matches in the following hidden sheets"), ...sheetNames];
+  }
+
+  get hiddenSheetsWithMatchesTooltip(): string {
+    return _t("Additional matches in the following hidden sheets:");
   }
 
   setup() {

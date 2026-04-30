@@ -2,7 +2,11 @@
   <t t-name="o-spreadsheet-RemoveDuplicatesPanel">
     <div class="o-remove-duplicates">
       <Section>
-        <ValidationMessages messages="[selectionStatisticalInformation]" msgType="'info'"/>
+        <ValidationMessages msgType="'info'">
+          <t t-set-slot="info-text">
+            <t t-out="selectionStatisticalInformation"/>
+          </t>
+        </ValidationMessages>
       </Section>
       <Section class="'pt-0'">
         <t t-set="dataHasHeaderLabel">Data has header row</t>
