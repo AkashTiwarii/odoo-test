@@ -59,21 +59,29 @@ interface RangeXcArgs {
 
 export function createRange(args: RangeArgs, getSheetSize: (sheetId: UID) => ZoneDimension): Range {
   const unboundedZone = args.zone;
-  const zone = boundUnboundedZone(unboundedZone, getSheetSize(args.sheetId));
+  const initialZone = boundUnboundedZone(unboundedZone, getSheetSize(args.sheetId));
   let parts = args.parts;
-  if (args.parts.length === 1 && getZoneArea(zone) > 1) {
+  if (args.parts.length === 1 && getZoneArea(initialZone) > 1) {
     parts = [args.parts[0], args.parts[0]];
-  } else if (args.parts.length === 2 && getZoneArea(zone) === 1) {
+  } else if (args.parts.length === 2 && getZoneArea(initialZone) === 1) {
     parts = [args.parts[0]];
   }
-  return {
+  const range = {
     unboundedZone,
-    zone,
     parts,
     prefixSheet: args.prefixSheet,
     invalidSheetName: args.invalidSheetName,
     sheetId: args.sheetId,
-  };
+  } as Range;
+
+  Object.defineProperty(range, "zone", {
+    get: function () {
+      return boundUnboundedZone(this.unboundedZone, getSheetSize(this.sheetId));
+    },
+    enumerable: true,
+  });
+
+  return range;
 }
 
 /**

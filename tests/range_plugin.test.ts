@@ -1,5 +1,5 @@
 import { CorePlugin, coreTypes, Model } from "../src";
-import { duplicateRangeInDuplicatedSheet } from "../src/helpers";
+import { duplicateRangeInDuplicatedSheet, numberToLetters } from "../src/helpers";
 import { corePluginRegistry } from "../src/plugins";
 import { Command, Range, RangeAdapterFunctions } from "../src/types";
 import { CellErrorType } from "../src/types/errors";
@@ -667,6 +667,14 @@ describe("full column range", () => {
     addRows(m, "before", 0, 1);
     expect(m.getters.getUsedRanges()[1]).toEqual("B2:C");
   });
+  test("full column range expands with sheet row growth", () => {
+    const getBottom = () => m.getters.getRanges()[0].zone.bottom;
+    const initialBottom = getBottom();
+
+    addRows(m, "after", initialBottom, 10);
+    expect(getBottom()).toBe(initialBottom + 10);
+    expect(m.getters.getUsedRanges()).toEqual(["B:C"]);
+  });
 });
 
 describe("full row range", () => {
@@ -717,6 +725,14 @@ describe("full row range", () => {
     m.dispatch("USE_RANGE", { sheetId: m.getters.getActiveSheetId(), rangesXC: ["A2:3"] });
     addColumns(m, "before", "A", 1);
     expect(m.getters.getUsedRanges()[1]).toEqual("B2:3");
+  });
+  test("full row range expands with sheet column growth", () => {
+    const getRight = () => m.getters.getRanges()[0].zone.right;
+    const initialRight = getRight();
+
+    addColumns(m, "after", numberToLetters(initialRight), 10);
+    expect(getRight()).toBe(initialRight + 10);
+    expect(m.getters.getUsedRanges()).toEqual(["2:3"]);
   });
 });
 
