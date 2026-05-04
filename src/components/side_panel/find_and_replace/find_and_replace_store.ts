@@ -358,7 +358,9 @@ export class FindAndReplaceStore extends SpreadsheetStore implements HighlightPr
     // we want grid selection to capture the selection stream
     this.model.selection.getBackToDefault();
     if (options.updateSelection) {
-      this.model.selection.selectCell(selectedMatch.col, selectedMatch.row);
+      this.model.selection.selectCell(selectedMatch.col, selectedMatch.row, {
+        byppassSelectionOutOfBound: true,
+      });
     }
   }
 
