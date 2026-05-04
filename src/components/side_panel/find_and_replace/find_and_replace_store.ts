@@ -38,6 +38,7 @@ export class FindAndReplaceStore extends SpreadsheetStore implements HighlightPr
   private specificRangeMatches: CellPosition[] = [];
   private allSheetsHiddenMatches: CellPosition[] = [];
   private activeSheetHiddenMatches: CellPosition[] = [];
+  private specificRangeHiddenMatches: CellPosition[] = [];
   hiddenSheetsWithMatches: UID[] = [];
 
   private currentSearchRegex: RegExp | null = null;
@@ -173,7 +174,7 @@ export class FindAndReplaceStore extends SpreadsheetStore implements HighlightPr
     }
   }
 
-  get allSheetMatchesCount(): number {
+  get allSheetsMatchesCount(): number {
     return this.allSheetsMatches.length;
   }
 
@@ -193,6 +194,9 @@ export class FindAndReplaceStore extends SpreadsheetStore implements HighlightPr
     return this.activeSheetHiddenMatches.length;
   }
 
+  get specificRangeHiddenMatchesCount(): number {
+    return this.specificRangeHiddenMatches.length;
+  }
   // ---------------------------------------------------------------------------
   // Search
   // ---------------------------------------------------------------------------
@@ -279,8 +283,12 @@ export class FindAndReplaceStore extends SpreadsheetStore implements HighlightPr
       this.specificRangeMatches = matches.filter(
         (match) => match.sheetId === sheetId && isInside(match.col, match.row, zone)
       );
+      this.specificRangeHiddenMatches = this.activeSheetHiddenMatches.filter((match) => {
+        return match.sheetId === sheetId && isInside(match.col, match.row, zone);
+      });
     } else {
       this.specificRangeMatches = [];
+      this.specificRangeHiddenMatches = [];
     }
     this.hiddenSheetsWithMatches = sheetIdswithHiddenMatches;
   }

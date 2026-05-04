@@ -83,7 +83,7 @@
           <ValidationMessages msgType="'info'">
             <t t-set-slot="info-text">
               <div t-foreach="searchInfo" t-as="infoLine" t-key="infoLine">
-                <t t-out="infoLine"/>
+                <span t-out="infoLine"/>
               </div>
             </t>
           </ValidationMessages>
@@ -96,7 +96,7 @@
               <t t-out="hiddenSheetsWithMatchesTooltip"/>
               <ul>
                 <li t-foreach="hiddenSheetsWithMatchesInfo" t-as="sheetName" t-key="sheetName">
-                  <t t-out="sheetName"/>
+                  <span t-out="sheetName"/>
                 </li>
               </ul>
             </t>

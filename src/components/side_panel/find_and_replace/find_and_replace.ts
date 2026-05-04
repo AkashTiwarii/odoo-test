@@ -48,14 +48,18 @@ export class FindAndReplacePanel extends Component<Props, SpreadsheetChildEnv> {
 
   get allSheetsMatchesCount() {
     const {
-      allSheetMatchesCount: count,
+      allSheetsMatchesCount: count,
       allSheetsHiddenMatchesCount: hidden,
       searchOptions,
     } = this.store;
-    const matchTerm = count === 1 ? _t("match") : _t("matches");
-    let label = _t("%(count)s %(matchTerm)s in all sheets", { count, matchTerm });
+    let label =
+      count === 1
+        ? _t("%(count)s match in all sheets", { count })
+        : _t("%(count)s matches in all sheets", { count });
     if (searchOptions.includeHidden) {
-      label += ` (${_t("%(hidden)s are hidden", { hidden })})`;
+      hidden === 1
+        ? (label += ` (${_t("%(hidden)s is hidden", { hidden })})`)
+        : (label += ` (${_t("%(hidden)s are hidden", { hidden })})`);
     }
     return label;
   }
@@ -69,10 +73,14 @@ export class FindAndReplacePanel extends Component<Props, SpreadsheetChildEnv> {
     const sheetName = this.env.model.getters.getSheetName(
       this.env.model.getters.getActiveSheetId()
     );
-    const matchStr = count === 1 ? _t("match") : _t("matches");
-    let label = _t("%(count)s %(matchStr)s in %(sheetName)s", { count, matchStr, sheetName });
+    let label =
+      count === 1
+        ? _t("%(count)s match in %(sheetName)s", { count, sheetName })
+        : _t("%(count)s matches in %(sheetName)s", { count, sheetName });
     if (searchOptions.includeHidden) {
-      label += ` (${_t("%(hidden)s are hidden", { hidden })})`;
+      hidden === 1
+        ? (label += ` (${_t("%(hidden)s is hidden", { hidden })})`)
+        : (label += ` (${_t("%(hidden)s are hidden", { hidden })})`);
     }
     return label;
   }
@@ -82,18 +90,28 @@ export class FindAndReplacePanel extends Component<Props, SpreadsheetChildEnv> {
     if (!range) {
       return "";
     }
-    const { activeSheetHiddenMatchesCount: hidden, searchOptions } = this.store;
+    const {
+      specificRangeMatchesCount: count,
+      specificRangeHiddenMatchesCount: hidden,
+      searchOptions,
+    } = this.store;
     const { sheetId, zone } = range;
-    const count = this.store.specificRangeMatchesCount;
-    const matchTerm = count === 1 ? _t("match") : _t("matches");
-    let label = _t("%(count)s %(matchTerm)s in range %(range)s of %(sheetName)s", {
-      count,
-      matchTerm,
-      range: zoneToXc(zone),
-      sheetName: this.env.model.getters.getSheetName(sheetId),
-    });
+    let label =
+      count === 1
+        ? _t("%(count)s match in range %(range)s of %(sheetName)s", {
+            count,
+            range: zoneToXc(zone),
+            sheetName: this.env.model.getters.getSheetName(sheetId),
+          })
+        : _t("%(count)s matches in range %(range)s of %(sheetName)s", {
+            count,
+            range: zoneToXc(zone),
+            sheetName: this.env.model.getters.getSheetName(sheetId),
+          });
     if (searchOptions.includeHidden) {
-      label += ` (${_t("%(hidden)s are hidden", { hidden })})`;
+      hidden === 1
+        ? (label += ` (${_t("%(hidden)s is hidden", { hidden })})`)
+        : (label += ` (${_t("%(hidden)s are hidden", { hidden })})`);
     }
     return label;
   }
