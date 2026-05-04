@@ -318,6 +318,7 @@ export const registries = {
   pivotToFunctionValueRegistry,
   migrationStepRegistry,
   chartJsExtensionRegistry,
+  dataSourceRegistry,
 };
 
 /** Registries Population */
@@ -343,6 +344,7 @@ import { chartDataSourceSidePanelComponentRegistry } from "./registries/chart_da
 import { chartDataSourceRegistry } from "./registries/chart_data_source_registry";
 import { chartSubtypeRegistry } from "./registries/chart_subtype_registry";
 import { clipboardHandlersRegistries } from "./registries/clipboardHandlersRegistries";
+import { dataSourceRegistry } from "./registries/data_source_registry";
 
 export const helpers = {
   arg,

@@ -1,0 +1,27 @@
+<templates>
+  <t t-name="o-spreadsheet-DataSourcesCleanup">
+    <div class="o-data-source-cleanup">
+      <Section
+        t-foreach="this.store.unusedItemsCategories"
+        t-as="category"
+        t-key="category.type"
+        title="category.label">
+        <t t-foreach="category.items" t-as="item" t-key="item_index">
+          <Checkbox
+            name="item.id"
+            label="item.label"
+            value="!this.state.uncheckedItems[item.id]"
+            onChange="(checked) => this.onToggleItem(category.type, item.id, checked)"
+            className="'mb-2'"
+          />
+        </t>
+        <div t-if="!category.items.length" class="w-100 d-flex fst-italic text-muted">
+          No unused items in this category.
+        </div>
+      </Section>
+      <Section t-if="this.store.unusedItemsCategories.length" class="'pt-0'">
+        <button class="o-button" t-on-click="onRemoveUnusedItems">Delete selected items</button>
+      </Section>
+    </div>
+  </t>
+</templates>

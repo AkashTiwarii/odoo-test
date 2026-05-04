@@ -1,4 +1,4 @@
-import { RangeAdapterFunctions, UID } from "../..";
+import { CompiledFormula } from "../../formulas/compiler";
 import {
   ChartDataSourceBuilder,
   chartDataSourceRegistry,
@@ -13,6 +13,7 @@ import {
 } from "../../types/chart/chart";
 import { CoreGetters } from "../../types/core_getters";
 import { Getters } from "../../types/getters";
+import { RangeAdapterFunctions, UID } from "../../types/misc";
 import { Range } from "../../types/range";
 import { Validator } from "../../types/validator";
 
@@ -183,6 +184,10 @@ export class SpreadsheetChart {
     return dataSource
       ? this.dataSourceBuilder.extractData(dataSource, chartId, getters)
       : { dataSetsValues: [], labelValues: [] };
+  }
+
+  getFormulas(getters: CoreGetters): CompiledFormula[] {
+    return this.chartTypeBuilder.getFormulas(getters, this.sheetId, this.definition);
   }
 
   getRuntime(getters: Getters, chartId: UID) {

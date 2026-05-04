@@ -1,10 +1,10 @@
 import { CompiledFormula } from "../../formulas/compiler";
 import { astToFormula } from "../../formulas/formula_formatter";
 import { toScalar } from "../../functions/helper_matrices";
-import { deepCopy, deepEquals, getUniqueText } from "../../helpers/misc";
+import { deepCopy, deepEquals, getUniqueText, isDefined } from "../../helpers/misc";
 import {
-  getFirstPivotFunction,
   getNumberOfPivotFunctions,
+  getPivotFunctions,
 } from "../../helpers/pivot/pivot_composer_helpers";
 import { domainToColRowDomain } from "../../helpers/pivot/pivot_domain_helpers";
 import { getPivotStyleFromFnArgs } from "../../helpers/pivot/pivot_helpers";
@@ -13,15 +13,23 @@ import { pivotRegistry } from "../../helpers/pivot/pivot_registry";
 import { resetMapValueDimensionDate } from "../../helpers/pivot/spreadsheet_pivot/date_spreadsheet_pivot";
 import { EMPTY_PIVOT_CELL } from "../../helpers/pivot/table_spreadsheet_pivot";
 import { _t } from "../../translation";
-import { CellValueType, FormulaCell } from "../../types/cells";
+import { CellValue, CellValueType, FormulaCell } from "../../types/cells";
 import {
   AddPivotCommand,
   Command,
   CoreCommand,
   UpdatePivotCommand,
   invalidateEvaluationCommands,
+  isCoreCommand,
 } from "../../types/commands";
-import { CellPosition, FunctionResultObject, SortDirection, UID, isMatrix } from "../../types/misc";
+import {
+  CellPosition,
+  FunctionResultObject,
+  Matrix,
+  SortDirection,
+  UID,
+  isMatrix,
+} from "../../types/misc";
 import { PivotCoreMeasure, PivotStyle, PivotTableCell } from "../../types/pivot";
 import { Pivot } from "../../types/pivot_runtime";
 import { CoreViewPlugin, CoreViewPluginConfig } from "../core_view_plugin";
@@ -33,11 +41,17 @@ function isPivotCommand(cmd: CoreCommand): cmd is AddPivotCommand | UpdatePivotC
   return UNDO_REDO_PIVOT_COMMANDS.includes(cmd.type);
 }
 
+interface PivotEvaluatedArgs {
+  functionName: string;
+  args: (CellValue | Matrix<CellValue> | undefined)[];
+}
+
 export class PivotUIPlugin extends CoreViewPlugin {
   static getters = [
     "getPivot",
     "getFirstPivotFunction",
     "getPivotCellSortDirection",
+    "getPivotIdsFromFormula",
     "getPivotIdFromPosition",
     "getPivotCellFromPosition",
     "generateNewCalculatedMeasureName",
@@ -66,6 +80,10 @@ export class PivotUIPlugin extends CoreViewPlugin {
   }
 
   handle(cmd: Command) {
+    if (isCoreCommand(cmd) || cmd.type === "UNDO" || cmd.type === "REDO") {
+      this.unusedPivotsInFormulas = undefined;
+    }
+
     if (invalidateEvaluationCommands.has(cmd.type)) {
       for (const pivotId of this.getters.getPivotIds()) {
         this.setupPivot(pivotId, { recreate: true });
@@ -87,15 +105,8 @@ export class PivotUIPlugin extends CoreViewPlugin {
         this.setupPivot(cmd.pivotId, { recreate: true });
         break;
       }
-      case "DELETE_SHEET":
-      case "UPDATE_CELL": {
-        this.unusedPivotsInFormulas = undefined;
-        break;
-      }
       case "UNDO":
       case "REDO": {
-        this.unusedPivotsInFormulas = undefined;
-
         const pivotCommands = cmd.commands.filter(isPivotCommand);
 
         for (const cmd of pivotCommands) {
@@ -128,13 +139,18 @@ export class PivotUIPlugin extends CoreViewPlugin {
   getPivotIdFromPosition(position: CellPosition) {
     const cell = this.getters.getCorrespondingFormulaCell(position);
     if (cell && cell.isFormula) {
-      const pivotFunction = this.getFirstPivotFunction(position.sheetId, cell.compiledFormula);
-      if (pivotFunction) {
-        const pivotId = pivotFunction.args[0]?.toString();
-        return pivotId && this.getters.getPivotId(pivotId);
-      }
+      return this.getPivotIdsFromFormula(cell.compiledFormula)[0];
     }
     return undefined;
+  }
+
+  getPivotIdsFromFormula(formula: CompiledFormula): UID[] {
+    return this.getPivotFunctions(formula.sheetId, formula)
+      .map((pivotFunction) => {
+        const pivotId = pivotFunction.args[0]?.toString();
+        return pivotId && this.getters.getPivotId(pivotId);
+      })
+      .filter(isDefined);
   }
 
   isSpillPivotFormula(position: CellPosition) {
@@ -146,26 +162,37 @@ export class PivotUIPlugin extends CoreViewPlugin {
     return false;
   }
 
-  getFirstPivotFunction(sheetId: UID, compiledFormula: CompiledFormula) {
-    const pivotFunction = getFirstPivotFunction(compiledFormula, this.getters);
-    if (!pivotFunction) {
-      return undefined;
+  private getPivotFunctions(sheetId: UID, compiledFormula: CompiledFormula): PivotEvaluatedArgs[] {
+    const pivotFunctions = getPivotFunctions(compiledFormula, this.getters);
+    if (!pivotFunctions.length) {
+      return [];
     }
-    const { functionName, args } = pivotFunction;
-    const evaluatedArgs = args.map((argAst) => {
-      if (argAst.type === "EMPTY") {
-        return undefined;
-      } else if (
-        argAst.type === "STRING" ||
-        argAst.type === "BOOLEAN" ||
-        argAst.type === "NUMBER"
-      ) {
-        return argAst.value;
-      }
-      const argsString = astToFormula(argAst);
-      return this.getters.evaluateFormula(sheetId, argsString);
-    });
-    return { functionName, args: evaluatedArgs };
+    const evaluatedPivotFunctions: PivotEvaluatedArgs[] = [];
+    for (const pivotFunction of pivotFunctions) {
+      const { functionName, args } = pivotFunction;
+      const evaluatedArgs = args.map((argAst) => {
+        if (argAst.type === "EMPTY") {
+          return undefined;
+        } else if (
+          argAst.type === "STRING" ||
+          argAst.type === "BOOLEAN" ||
+          argAst.type === "NUMBER"
+        ) {
+          return argAst.value;
+        }
+        const argsString = astToFormula(argAst);
+        return this.getters.evaluateFormula(sheetId, argsString);
+      });
+      evaluatedPivotFunctions.push({ functionName, args: evaluatedArgs });
+    }
+    return evaluatedPivotFunctions;
+  }
+
+  getFirstPivotFunction(
+    sheetId: UID,
+    compiledFormula: CompiledFormula
+  ): PivotEvaluatedArgs | undefined {
+    return this.getPivotFunctions(sheetId, compiledFormula)[0];
   }
 
   /**
@@ -332,19 +359,17 @@ export class PivotUIPlugin extends CoreViewPlugin {
       return this.unusedPivotsInFormulas;
     }
     const unusedPivots = new Set(this.getters.getPivotIds());
-    for (const sheetId of this.getters.getSheetIds()) {
-      for (const cell of this.getters.getCells(sheetId)) {
-        const position = this.getters.getCellPosition(cell.id);
-        const pivotId = this.getPivotIdFromPosition(position);
-        if (pivotId) {
-          unusedPivots.delete(pivotId);
-          if (!unusedPivots.size) {
-            this.unusedPivotsInFormulas = [];
-            return [];
-          }
+    for (const formula of this.getters.getAllFormulas()) {
+      const pivotIds = this.getPivotIdsFromFormula(formula);
+      for (const pivotId of pivotIds) {
+        unusedPivots.delete(pivotId);
+        if (!unusedPivots.size) {
+          this.unusedPivotsInFormulas = [];
+          return [];
         }
       }
     }
+
     this.unusedPivotsInFormulas = [...unusedPivots];
     return this.unusedPivotsInFormulas;
   }
