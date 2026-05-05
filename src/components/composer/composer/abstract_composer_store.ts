@@ -4,6 +4,7 @@ import { POSTFIX_UNARY_OPERATORS } from "../../../formulas/tokenizer";
 import { functionRegistry } from "../../../functions";
 import { isEvaluationError, transposeMatrix } from "../../../functions/helpers";
 import {
+  cloneRange,
   colors,
   concat,
   formatValue,
@@ -600,7 +601,7 @@ export abstract class AbstractComposerStore extends SpreadsheetStore {
 
   private getRangeReference(range: Range, fixedParts: Readonly<RangePart[]>) {
     const _fixedParts = [...fixedParts];
-    const newRange = { ...range, parts: _fixedParts };
+    const newRange = cloneRange(range, { parts: _fixedParts });
     return this.getters.getSelectionRangeString(newRange, this.sheetId);
   }
 

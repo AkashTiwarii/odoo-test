@@ -2,6 +2,7 @@ import { compile } from "../../formulas";
 import { rangeReference, splitReference } from "../../helpers";
 import { adaptFormulaStringRanges, adaptStringRange } from "../../helpers/formulas";
 import {
+  cloneRange,
   createInvalidRange,
   createRange,
   createRangeFromXc,
@@ -177,7 +178,7 @@ export class RangeAdapterPlugin implements CommandHandler<CoreCommand> {
   removeRangesSheetPrefix(sheetId: UID, ranges: Range[]): Range[] {
     return ranges.map((range) => {
       if (range.prefixSheet && range.sheetId === sheetId) {
-        return { ...range, prefixSheet: false };
+        return cloneRange(range, { prefixSheet: false });
       }
       return range;
     });

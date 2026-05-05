@@ -186,7 +186,7 @@ export function duplicateRangeInDuplicatedSheet(
   range: Range
 ): Range {
   const sheetId = range.sheetId === sheetIdFrom ? sheetIdTo : range.sheetId;
-  return { ...range, sheetId };
+  return cloneRange(range, { sheetId });
 }
 
 /**
@@ -292,6 +292,19 @@ function getRangeParts(xc: string, zone: UnboundedZone): RangePart[] {
 }
 
 /**
+ * Safely clone a range, preserving the dynamic getter for the zone property
+ * if it exists.
+ */
+export function cloneRange(range: Range, overrides?: Partial<Range>): Range {
+  const cloned = { ...range, ...overrides };
+  const descriptor = Object.getOwnPropertyDescriptor(range, "zone");
+  if (descriptor?.get) {
+    Object.defineProperty(cloned, "zone", descriptor);
+  }
+  return cloned as Range;
+}
+
+/**
  * Check that a zone is valid regarding the order of top-bottom and left-right.
  * Left should be smaller than right, top should be smaller than bottom.
  * If it's not the case, simply invert them, and invert the linked parts
@@ -301,14 +314,11 @@ export function orderRange(range: Range): Range {
     return range;
   }
   const unboundedZone = { ...range.unboundedZone };
-  const zone = { ...range.zone };
   let parts = range.parts;
   if (unboundedZone.right !== undefined && unboundedZone.right < unboundedZone.left) {
     const right = unboundedZone.right;
     unboundedZone.right = unboundedZone.left;
     unboundedZone.left = right;
-    zone.right = zone.left;
-    zone.left = right;
     parts = [
       {
         colFixed: parts[1]?.colFixed || false,
@@ -325,8 +335,6 @@ export function orderRange(range: Range): Range {
     const bottom = unboundedZone.bottom;
     unboundedZone.bottom = unboundedZone.top;
     unboundedZone.top = bottom;
-    zone.bottom = zone.top;
-    zone.top = bottom;
     parts = [
       {
         colFixed: parts[0]?.colFixed || false,
@@ -338,15 +346,10 @@ export function orderRange(range: Range): Range {
       },
     ];
   }
-  return {
+  return cloneRange(range, {
     unboundedZone,
-    zone,
     parts,
-    invalidXc: range.invalidXc,
-    prefixSheet: range.prefixSheet,
-    invalidSheetName: range.invalidSheetName,
-    sheetId: range.sheetId,
-  };
+  });
 }
 
 export function getRangeAdapter(cmd: CoreCommand): RangeAdapter | undefined {
@@ -498,13 +501,13 @@ function getApplyRangeChangeRenameSheet(cmd: RenameSheetCommand): ApplyRangeChan
     if (cmd.newName && range.invalidSheetName === cmd.newName) {
       const invalidSheetName = undefined;
       const sheetId = cmd.sheetId;
-      const newRange = { ...range, sheetId, invalidSheetName };
+      const newRange = cloneRange(range, { sheetId, invalidSheetName });
       return { changeType: "CHANGE", range: newRange };
     }
     if (cmd.oldName && range.invalidSheetName === cmd.oldName) {
       const invalidSheetName = undefined;
       const sheetId = cmd.sheetId;
-      const newRange = { ...range, sheetId, invalidSheetName };
+      const newRange = cloneRange(range, { sheetId, invalidSheetName });
       return { changeType: "CHANGE", range: newRange };
     }
     return { changeType: "NONE", range };
@@ -524,7 +527,7 @@ function getApplyRangeChangeMoveRange(cmd: MoveRangeCommand): ApplyRangeChange {
     const prefixSheet = cmd.sheetId === targetSheetId ? adaptedRange.prefixSheet : true;
     return {
       changeType: "MOVE",
-      range: { ...adaptedRange, sheetId: targetSheetId, prefixSheet },
+      range: cloneRange(adaptedRange, { sheetId: targetSheetId, prefixSheet }),
     };
   };
 }
@@ -535,11 +538,9 @@ function createAdaptedRange<Dimension extends "columns" | "rows" | "both">(
   operation: "MOVE" | "RESIZE",
   by: Dimension extends "both" ? [number, number] : number
 ) {
-  return {
-    ...range,
+  return cloneRange(range, {
     unboundedZone: createAdaptedZone(range.unboundedZone, dimension, operation, by),
-    zone: createAdaptedZone(range.zone, dimension, operation, by),
-  };
+  });
 }
 
 function getRangePartString(

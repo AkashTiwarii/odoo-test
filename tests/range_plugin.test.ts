@@ -667,13 +667,19 @@ describe("full column range", () => {
     addRows(m, "before", 0, 1);
     expect(m.getters.getUsedRanges()[1]).toEqual("B2:C");
   });
-  test("full column range expands with sheet row growth", () => {
+  test("full-column range updates correctly on row insertions and deletions", () => {
     const getBottom = () => m.getters.getRanges()[0].zone.bottom;
-    const initialBottom = getBottom();
+    let bottom = getBottom();
+    addRows(m, "after", bottom, 10);
+    expect(getBottom()).toBe(bottom + 10);
 
-    addRows(m, "after", initialBottom, 10);
-    expect(getBottom()).toBe(initialBottom + 10);
-    expect(m.getters.getUsedRanges()).toEqual(["B:C"]);
+    bottom = getBottom();
+    deleteRows(m, [bottom - 1]);
+    expect(getBottom()).toBe(bottom - 1);
+
+    bottom = getBottom();
+    addRows(m, "after", bottom, 1);
+    expect(getBottom()).toBe(bottom + 1);
   });
 });
 
@@ -726,13 +732,19 @@ describe("full row range", () => {
     addColumns(m, "before", "A", 1);
     expect(m.getters.getUsedRanges()[1]).toEqual("B2:3");
   });
-  test("full row range expands with sheet column growth", () => {
+  test("full-row range updates correctly on column insertions and deletions", () => {
     const getRight = () => m.getters.getRanges()[0].zone.right;
-    const initialRight = getRight();
+    let right = getRight();
+    addColumns(m, "after", numberToLetters(right), 10);
+    expect(getRight()).toBe(right + 10);
 
-    addColumns(m, "after", numberToLetters(initialRight), 10);
-    expect(getRight()).toBe(initialRight + 10);
-    expect(m.getters.getUsedRanges()).toEqual(["2:3"]);
+    right = getRight();
+    deleteColumns(m, [numberToLetters(right - 1)]);
+    expect(getRight()).toBe(right - 1);
+
+    right = getRight();
+    addColumns(m, "after", numberToLetters(right), 1);
+    expect(getRight()).toBe(right + 1);
   });
 });
 

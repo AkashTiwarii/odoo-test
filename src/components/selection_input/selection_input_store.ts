@@ -1,4 +1,10 @@
-import { ColorGenerator, isEqual, positionToZone, splitReference } from "../../helpers/index";
+import {
+  cloneRange,
+  ColorGenerator,
+  isEqual,
+  positionToZone,
+  splitReference,
+} from "../../helpers/index";
 import { Get } from "../../store_engine";
 import { SpreadsheetStore } from "../../stores";
 import { HighlightStore } from "../../stores/highlight_store";
@@ -85,7 +91,7 @@ export class SelectionInputStore extends SpreadsheetStore {
       if (previousXc) {
         parts = this.getters.getRangeFromSheetXC(inputSheetId, previousXc).parts;
       }
-      const newRange = { ...range, parts };
+      const newRange = cloneRange(range, { parts });
       const xc = this.getters.getSelectionRangeString(newRange, inputSheetId);
       this.setRange(this.focusedRangeIndex, [xc]);
     }
