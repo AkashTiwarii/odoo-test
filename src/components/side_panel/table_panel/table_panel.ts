@@ -5,8 +5,10 @@ import { Zone } from "../../../types/misc";
 import { Range } from "../../../types/range";
 import { CoreTable, TableConfig } from "../../../types/table";
 
+import { HIGHLIGHT_COLOR } from "../../../constants";
 import { getTableTopLeft } from "../../../helpers/table_helpers";
 import { SpreadsheetChildEnv } from "../../../types/spreadsheet_env";
+import { useHighlights } from "../../helpers/highlight_hook";
 import { NumberInput } from "../../number_input/number_input";
 import { SelectionInput } from "../../selection_input/selection_input";
 import { TableStylePicker } from "../../tables/table_style_picker/table_style_picker";
@@ -15,7 +17,7 @@ import { ValidationMessages } from "../../validation_messages/validation_message
 import { Checkbox } from "../components/checkbox/checkbox";
 import { Section } from "../components/section/section";
 
-interface Props {
+export interface TablePanelProps {
   table: CoreTable;
   onCloseSidePanel: () => void;
 }
@@ -28,7 +30,7 @@ interface State {
   filtersEnabledIfPossible: boolean;
 }
 
-export class TablePanel extends Component<Props, SpreadsheetChildEnv> {
+export class TablePanel extends Component<TablePanelProps, SpreadsheetChildEnv> {
   static template = "o-spreadsheet-TablePanel";
   static components = {
     TableStylePicker,
@@ -44,6 +46,9 @@ export class TablePanel extends Component<Props, SpreadsheetChildEnv> {
 
   setup() {
     const sheetId = this.env.model.getters.getActiveSheetId();
+    useHighlights({
+      highlights: [{ range: this.props.table.range, noFill: true, color: HIGHLIGHT_COLOR }],
+    });
     this.state = useState({
       tableZoneErrors: [],
       tableXc: this.env.model.getters.getRangeString(this.props.table.range, sheetId),
