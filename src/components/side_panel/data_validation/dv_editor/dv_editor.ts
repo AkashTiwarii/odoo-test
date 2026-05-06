@@ -1,6 +1,6 @@
 import { Component, ComponentConstructor, useState } from "@odoo/owl";
 import { canonicalizeContent, localizeDataValidationRule } from "../../../../helpers/locale";
-import { getFullReference } from "../../../../helpers/references";
+import { getFullReference, splitReference } from "../../../../helpers/references";
 import { zoneToXc } from "../../../../helpers/zones";
 import {
   criterionComponentRegistry,
@@ -8,7 +8,11 @@ import {
 } from "../../../../registries/criterion_component_registry";
 import { criterionEvaluatorRegistry } from "../../../../registries/criterion_registry";
 import { _t } from "../../../../translation";
-import { AddDataValidationCommand, CancelledReason } from "../../../../types/commands";
+import {
+  AddDataValidationCommand,
+  CancelledReason,
+  CommandResult,
+} from "../../../../types/commands";
 import {
   availableDataValidationOperators,
   DataValidationCriterion,
@@ -93,10 +97,16 @@ export class DataValidationEditor extends Component<Props, SpreadsheetChildEnv> 
   }
 
   onSave() {
-    const result = this.env.model.dispatch("ADD_DATA_VALIDATION_RULE", this.dispatchPayload);
-    if (!result.isSuccessful) {
-      this.state.errors = result.reasons;
+    const dispatchPayload = this.dispatchPayload;
+    if (!dispatchPayload) {
       return;
+    }
+    for (const payload of dispatchPayload) {
+      const result = this.env.model.dispatch("ADD_DATA_VALIDATION_RULE", payload);
+      if (!result.isSuccessful) {
+        this.state.errors = result.reasons;
+        return;
+      }
     }
     this.env.model.dispatch("ACTIVATE_SHEET", {
       sheetIdTo: this.props.sheetId,
@@ -115,8 +125,29 @@ export class DataValidationEditor extends Component<Props, SpreadsheetChildEnv> 
     return _t("Apply to ranges:");
   }
 
-  get dispatchPayload(): Omit<AddDataValidationCommand, "type"> {
+  get dispatchPayload(): Omit<AddDataValidationCommand, "type">[] | undefined {
     const rule = { ...this.state.rule, ranges: undefined };
+    let errors = [] as CancelledReason[];
+    const ranges = this.state.rule.ranges.map((xc) => {
+      const { sheetName } = splitReference(xc);
+      const sheetId = this.env.model.getters.getSheetIdByName(sheetName);
+      if (sheetName && !sheetId) {
+        errors = [CommandResult.InvalidRange];
+      }
+      return this.env.model.getters.getRangeDataFromXc(this.props.sheetId, xc);
+    });
+    if (errors.length) {
+      this.state.errors = errors;
+      return;
+    } else {
+      this.state.errors = [];
+    }
+    if (!ranges.length) {
+      this.state.errors = [CommandResult.EmptyRange];
+      return;
+    }
+    const rangesBySheet = Object.groupBy(ranges, (range) => range._sheetId);
+
     const locale = this.env.model.getters.getLocale();
 
     const criterion = rule.criterion;
@@ -127,13 +158,12 @@ export class DataValidationEditor extends Component<Props, SpreadsheetChildEnv> 
       .filter((value) => value && value.trim() !== "")
       .map((value) => canonicalizeContent(value, locale));
     rule.criterion = { ...criterion, values };
-    return {
-      sheetId: this.props.sheetId,
-      ranges: this.state.rule.ranges.map((xc) =>
-        this.env.model.getters.getRangeDataFromXc(this.props.sheetId, xc)
-      ),
+
+    return Object.entries(rangesBySheet).map(([sheetId, sheetRanges]) => ({
+      sheetId,
+      ranges: sheetRanges!,
       rule,
-    };
+    }));
   }
 
   get dvCriterionOptions(): ValueAndLabel[] {
