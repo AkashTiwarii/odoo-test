@@ -441,7 +441,7 @@ export class SelectionStreamProcessorImpl implements SelectionStreamProcessor {
     const sheetId = this.getters.getActiveSheetId();
     const refCol = this.getters.findVisibleHeader(sheetId, "COL", left, right);
     const refRow = this.getters.findVisibleHeader(sheetId, "ROW", top, bottom);
-    if ((refRow === undefined || refCol === undefined) && !options?.byppassSelectionOutOfBound) {
+    if ((refRow === undefined || refCol === undefined) && !options?.bypassSelectionOutOfBound) {
       return CommandResult.SelectionOutOfBound;
     }
     return CommandResult.Success;

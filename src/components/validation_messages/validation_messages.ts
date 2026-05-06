@@ -15,6 +15,10 @@ export class ValidationMessages extends Component<Props, SpreadsheetChildEnv> {
     slots: { type: Object, optional: true },
   };
 
+  static defaultProps = {
+    messages: [],
+  };
+
   get divClasses() {
     if (this.props.msgType === "warning") {
       return "o-validation-warning";

@@ -6,59 +6,59 @@ exports[`Chart error section Can render a chart error section component 1`] = `
     class="o-section"
   >
     
-    <div>
+    <div
+      class="d-flex flex-column p-3 m-1 o-validation o-validation-error"
+    >
       <div
-        class="d-flex flex-column p-3 m-1 o-validation o-validation-error"
+        class="d-flex align-items-center"
       >
+        
         <div
-          class="d-flex align-items-center"
+          class="o-icon fa-small"
         >
-          <div
-            class="o-icon fa-small"
+          <i
+            class="fa fa-exclamation-triangle"
+          />
+        </div>
+        
+        <div
+          class="d-flex flex-column overflow-hidden"
+        >
+          <span
+            class="ps-2 text-truncate"
           >
-            <i
-              class="fa fa-exclamation-triangle"
-            />
-          </div>
-          
-          <div
-            class="d-flex flex-column overflow-hidden"
-          >
-            <span
-              class="ps-2 text-truncate"
-            >
-              error_1
-            </span>
-          </div>
+            error_1
+          </span>
         </div>
       </div>
-      <div
-        class="d-flex flex-column p-3 m-1 o-validation o-validation-error"
-      >
-        <div
-          class="d-flex align-items-center"
-        >
-          <div
-            class="o-icon fa-small"
-          >
-            <i
-              class="fa fa-exclamation-triangle"
-            />
-          </div>
-          
-          <div
-            class="d-flex flex-column overflow-hidden"
-          >
-            <span
-              class="ps-2 text-truncate"
-            >
-              error_2
-            </span>
-          </div>
-        </div>
-      </div>
-      
     </div>
+    <div
+      class="d-flex flex-column p-3 m-1 o-validation o-validation-error"
+    >
+      <div
+        class="d-flex align-items-center"
+      >
+        
+        <div
+          class="o-icon fa-small"
+        >
+          <i
+            class="fa fa-exclamation-triangle"
+          />
+        </div>
+        
+        <div
+          class="d-flex flex-column overflow-hidden"
+        >
+          <span
+            class="ps-2 text-truncate"
+          >
+            error_2
+          </span>
+        </div>
+      </div>
+    </div>
+    
     
     
   </div>
