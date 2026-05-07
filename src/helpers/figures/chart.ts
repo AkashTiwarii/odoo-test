@@ -34,10 +34,10 @@ export class SpreadsheetChart {
     sheetId: UID,
     definition: ChartDefinition<string>
   ) {
-    const dataSourceBuilder = chartDataSourceRegistry.get(definition.dataSource?.type ?? "none");
+    const dataSourceBuilder = chartDataSourceRegistry.get(definition.dataSource.type);
     const chartTypeBuilder = chartTypeRegistry.get(definition.type);
     const dataSource = dataSourceBuilder.fromExternalDefinition(
-      definition.dataSource ?? { type: "none" },
+      definition.dataSource,
       sheetId,
       getters
     );
@@ -55,17 +55,17 @@ export class SpreadsheetChart {
   }
 
   static fromDefinition(getters: CoreGetters, sheetId: UID, definition: ChartDefinition<Range>) {
-    const dataSourceBuilder = chartDataSourceRegistry.get(definition.dataSource?.type ?? "none");
+    const dataSourceBuilder = chartDataSourceRegistry.get(definition.dataSource.type);
     const chartTypeBuilder = chartTypeRegistry.get(definition.type);
     return new SpreadsheetChart(getters, sheetId, definition, chartTypeBuilder, dataSourceBuilder);
   }
 
   static validate(validator: Validator, definition: ChartDefinition<string>) {
     const chartTypeBuilder = chartTypeRegistry.get(definition.type);
-    const dataSourceBuilder = chartDataSourceRegistry.get(definition.dataSource?.type ?? "none");
+    const dataSourceBuilder = chartDataSourceRegistry.get(definition.dataSource.type);
     return validator.batchValidations(
       () => chartTypeBuilder.validateDefinition(validator, definition),
-      () => dataSourceBuilder.validate(definition.dataSource ?? { type: "none" }, validator)
+      () => dataSourceBuilder.validate(definition.dataSource, validator)
     )(undefined); // Typescript requires a parameter but we don't use it (`definition` is captured by closure)
   }
 
@@ -78,7 +78,7 @@ export class SpreadsheetChart {
     if (!definition.dataSource) {
       return chartTypeBuilder.transformDefinition(definition, chartSheetId, rangeAdapters);
     }
-    const dataSourceBuilder = chartDataSourceRegistry.get(definition.dataSource?.type ?? "none");
+    const dataSourceBuilder = chartDataSourceRegistry.get(definition.dataSource.type);
     const newDataSource = dataSourceBuilder.transform(
       definition.dataSource,
       chartSheetId,
@@ -156,7 +156,7 @@ export class SpreadsheetChart {
   getContextCreation(): ChartCreationContext {
     const definition = this.getDefinition();
     return {
-      ...this.dataSourceBuilder.getContextCreation(definition.dataSource ?? { type: "none" }),
+      ...this.dataSourceBuilder.getContextCreation(definition.dataSource),
       ...this.chartTypeBuilder.getContextCreation(
         definition,
         this.dataSourceBuilder,

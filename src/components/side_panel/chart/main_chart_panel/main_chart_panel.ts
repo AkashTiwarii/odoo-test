@@ -1,4 +1,5 @@
 import { Component } from "@odoo/owl";
+import { SpreadsheetChart } from "../../../../helpers/figures/chart";
 import { useLocalStore } from "../../../../store_engine/store_hooks";
 import { ChartDefinition, ChartType } from "../../../../types/chart/chart";
 import { UID } from "../../../../types/misc";
@@ -43,7 +44,7 @@ export class ChartPanel extends Component<Props, SpreadsheetChildEnv> {
       ...updateDefinition,
     };
     return this.env.model.dispatch("UPDATE_CHART", {
-      definition,
+      definition: SpreadsheetChart.deleteInvalidKeys(definition),
       chartId,
       figureId,
       sheetId: this.env.model.getters.getFigureSheetId(figureId)!,
