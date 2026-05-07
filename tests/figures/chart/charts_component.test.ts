@@ -2397,6 +2397,25 @@ describe("charts", () => {
     }
   );
 
+  test("showTotals checkbox updates a stacked bar chart", async () => {
+    createTestChart("bar");
+    updateChart(model, chartId, { stacked: true });
+    await mountChartSidePanel();
+    await openChartDesignSidePanel(model, env, fixture, chartId);
+
+    expect("input[name='showTotals']").toHaveCount(1);
+    expect(model.getters.getChartDefinition(chartId)["showTotals"]).toBeFalsy();
+
+    let options = getChartConfiguration(model, chartId).options;
+    expect(options.plugins.chartShowValuesPlugin.showTotals).toBeFalsy();
+
+    await simulateClick("input[name='showTotals']");
+    expect(model.getters.getChartDefinition(chartId)["showTotals"]).toBeTruthy();
+
+    options = getChartConfiguration(model, chartId).options;
+    expect(options.plugins.chartShowValuesPlugin.showTotals).toBeTruthy();
+  });
+
   test.each<ChartType>(["line", "combo", "radar"])(
     "show data marker checkbox updates the chart",
     async (type: ChartType) => {
