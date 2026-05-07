@@ -47,6 +47,28 @@ export class XlsxChartExtractor extends XlsxBaseExtractor {
         const showValues = [...showValueNodes].some(
           (el) => el.attributes.getNamedItem("val")?.value === "1"
         );
+
+        const slicesColors: string[] = [];
+        if (CHART_TYPE_CONVERSION_MAP[chartType] === "pie") {
+          const ser = this.querySelector(rootChartElement, "c:ser");
+          if (ser) {
+            const dPtNodes = Array.from(this.querySelectorAll(ser, "c:dPt"));
+            const colorsByIdx: Record<number, string> = {};
+            for (const dPt of dPtNodes) {
+              const idx = this.extractChildAttr(dPt, "c:idx", "val", { required: true }).asNum();
+              const val = this.extractDrawingFillColor(dPt);
+              if (typeof idx === "number" && val) {
+                colorsByIdx[idx] = val;
+              }
+            }
+            if (Object.keys(colorsByIdx).length) {
+              const maxIdx = Math.max(...Object.keys(colorsByIdx).map(Number));
+              for (let i = 0; i <= maxIdx; ++i) {
+                slicesColors.push(colorsByIdx[i] || "");
+              }
+            }
+          }
+        }
         return {
           title: { text: chartTitle },
           type: CHART_TYPE_CONVERSION_MAP[chartType]!,
@@ -75,6 +97,7 @@ export class XlsxChartExtractor extends XlsxBaseExtractor {
           isDoughnut: chartHoleSize > 0,
           pieHolePercentage: chartHoleSize,
           showValues,
+          slicesColors: slicesColors.length ? slicesColors : undefined,
         };
       }
     )[0];
@@ -139,6 +162,50 @@ export class XlsxChartExtractor extends XlsxBaseExtractor {
     };
   }
 
+  private extractDrawingFillColor(element: Element): string | undefined {
+    const srgbClr = this.querySelector(element, "a:solidFill a:srgbClr");
+    if (srgbClr) {
+      const val = srgbClr.getAttribute("val");
+      return val && isColorValid(val) ? toHex(val) : undefined;
+    }
+    const schemeClr = this.querySelector(element, "a:solidFill a:schemeClr");
+    if (schemeClr) {
+      const schemeName = schemeClr.getAttribute("val");
+      if (schemeName) {
+        return this.resolveSchemeColor(schemeName);
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * Resolve a DrawingML scheme color name (e.g. "accent1", "dk1") to its hex
+   * RGB value by looking it up in the theme's `a:clrScheme` element.
+   * Returns `undefined` if the theme is unavailable or the color cannot be found.
+   */
+  private resolveSchemeColor(schemeName: string): string | undefined {
+    const themeFile = this.xlsxFileStructure.theme;
+    if (!themeFile) {
+      return undefined;
+    }
+    const schemeEl = this.querySelector(themeFile.file.xml, `a:clrScheme a:${schemeName}`);
+    if (!schemeEl) {
+      return undefined;
+    }
+    const srgbClr = this.querySelector(schemeEl, "a:srgbClr");
+    if (srgbClr) {
+      const val = srgbClr.getAttribute("val");
+      return val && isColorValid(val) ? toHex(val) : undefined;
+    }
+
+    const sysClr = this.querySelector(schemeEl, "a:sysClr");
+    if (sysClr) {
+      const lastClr = sysClr.getAttribute("lastClr");
+      return lastClr && isColorValid(lastClr) ? toHex(lastClr) : undefined;
+    }
+    return undefined;
+  }
+
   private extractChartDatasets(
     chartElements: NodeListOf<Element>,
     chartType: XLSXChartType
@@ -161,11 +228,10 @@ export class XlsxChartExtractor extends XlsxBaseExtractor {
                 label = { text };
               }
             }
-            const colorElements = this.querySelectorAll(chartDataElement, "c:spPr a:solidFill");
-            const datasetColorElement = colorElements.length
-              ? this.querySelector(colorElements[0], "a:srgbClr")
+            const colorElements = this.querySelectorAll(chartDataElement, "c:spPr");
+            const color = colorElements.length
+              ? this.extractDrawingFillColor(colorElements[0])
               : undefined;
-            const color = datasetColorElement ? datasetColorElement.getAttribute("val") : undefined;
             return {
               label,
               range: this.extractChildTextContent(chartDataElement, "c:val c:f", {
@@ -188,15 +254,13 @@ export class XlsxChartExtractor extends XlsxBaseExtractor {
       return undefined;
     }
     const trendlineType = this.extractChildAttr(trendlineElement, "c:trendlineType", "val");
-    const trendlineColor = this.extractChildAttr(trendlineElement, "a:solidFill a:srgbClr", "val");
+    const trendlineColor = this.extractDrawingFillColor(trendlineElement);
     return {
       type: trendlineType ? (trendlineType.asString() as ExcelTrendlineType) : undefined,
       order: this.extractChildAttr(trendlineElement, "c:order", "val")?.asNum(),
       window: this.extractChildAttr(trendlineElement, "c:period", "val")?.asNum(),
       color:
-        trendlineColor && isColorValid(trendlineColor.asString())
-          ? `${toHex(trendlineColor.asString())}`
-          : undefined,
+        trendlineColor && isColorValid(trendlineColor) ? `${toHex(trendlineColor)}` : undefined,
     };
   }
 
@@ -205,11 +269,10 @@ export class XlsxChartExtractor extends XlsxBaseExtractor {
       { parent: chartElement, query: "c:ser" },
       (chartDataElement): ExcelChartDataset => {
         let label = {};
-        const colorElements = this.querySelectorAll(
-          chartDataElement,
-          "c:spPr a:solidFill a:srgbClr"
-        );
-        const color = colorElements.length ? colorElements[0].getAttribute("val") : undefined;
+        const colorElements = this.querySelectorAll(chartDataElement, "c:spPr");
+        const color = colorElements.length
+          ? this.extractDrawingFillColor(colorElements[0])
+          : undefined;
         const reference = this.extractChildTextContent(chartDataElement, "c:tx c:f");
         if (reference) {
           label = { reference };

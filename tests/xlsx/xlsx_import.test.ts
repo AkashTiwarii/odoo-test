@@ -197,12 +197,14 @@ describe("Import xlsx data", () => {
   });
 
   test.each([
-    [undefined, "F19"], // overflow is the default, no style is needed
+    ["overflow", "F19"],
     ["wrap", "F20"],
   ])("Can import wrapping mode %s", (wrapType, cellXc) => {
     const testSheet = getWorkbookSheet("jestStyles", convertedData)!;
     const cellStyle = getWorkbookCellStyle(testSheet.styles[cellXc], convertedData);
-    expect(cellStyle?.wrapping).toEqual(wrapType);
+    // "overflow" is the default wrapping style, but depending on the Excel version used to create the xlsx,
+    // it can be explicitly set or not, so we consider both cases as correct
+    expect(cellStyle?.wrapping ?? "overflow").toEqual(wrapType);
   });
 
   test.each([
@@ -936,14 +938,14 @@ describe("Import xlsx data", () => {
         { dataRange: "Sheet1!C26:C35", backgroundColor: "#C65911" },
       ],
     ],
-    ["pie chart", "pie", "#fff", [{ dataRange: "Sheet1!B26:B35", backgroundColor: "#1F77B4" }]],
+    ["pie chart", "pie", "#fff", [{ dataRange: "Sheet1!B26:B35", backgroundColor: "#FF0000" }]],
     [
       "doughnut chart",
       "pie",
       "#fff",
       [
-        { dataRange: "Sheet1!B26:B35", backgroundColor: "#1F77B4", dataSetId: "1" },
-        { dataRange: "Sheet1!C26:C35", backgroundColor: "#1F77B4", dataSetId: "0" },
+        { dataRange: "Sheet1!B26:B35", backgroundColor: "#FF0000", dataSetId: "1" },
+        { dataRange: "Sheet1!C26:C35", backgroundColor: "#FF0000", dataSetId: "0" },
       ],
     ],
   ])(
@@ -964,6 +966,17 @@ describe("Import xlsx data", () => {
       );
     }
   );
+
+  test.each(["pie", "doughnut"])("Can import %s chart custom slice colors", (chartType) => {
+    const testSheet = getWorkbookSheet("jestCharts", convertedData)!;
+    const figure = testSheet.figures.find(
+      (figure) => figure.data.title.text === `${chartType} chart`
+    )!;
+    const chartData = figure.data as PieChartDefinition;
+    expect(standardizeColor(chartData.background!)).toEqual(standardizeColor("#fff"));
+    expect(chartData.slicesColors?.[0]).toBe("#FF0000");
+    expect(chartData.slicesColors?.[1]).toBe("#FFC000");
+  });
 
   test("Can import scatter plot", () => {
     const testSheet = getWorkbookSheet("jestCharts", convertedData)!;
