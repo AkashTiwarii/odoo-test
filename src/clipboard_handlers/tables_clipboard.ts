@@ -2,46 +2,30 @@ import { removeFalsyAttributes } from "../helpers/misc";
 import { isZoneInside, zoneToDimension } from "../helpers/zones";
 import {
   ClipboardCellData,
+  ClipboardCopiedTable,
   ClipboardCopyOptions,
   ClipboardOptions,
   ClipboardPasteTarget,
+  ClipboardTableCell,
+  ClipboardTableStyle,
 } from "../types/clipboard";
-import { Border, CellPosition, HeaderIndex, Style, UID, Zone } from "../types/misc";
-import { RangeData } from "../types/range";
-import { CoreTableType, TableConfig } from "../types/table";
+import { CellPosition, HeaderIndex, UID, Zone } from "../types/misc";
 import { AbstractCellClipboardHandler } from "./abstract_cell_clipboard_handler";
 
-interface TableStyle {
-  style?: Style;
-  border?: Border;
-}
-
-interface CopiedTable {
-  range: RangeData;
-  config: TableConfig;
-  type: CoreTableType;
-}
-
-interface TableCell {
-  style?: TableStyle;
-  table?: CopiedTable;
-  isWholeTableCopied?: boolean;
-}
-
-export class TableClipboardHandler extends AbstractCellClipboardHandler<TableCell> {
+export class TableClipboardHandler extends AbstractCellClipboardHandler<ClipboardTableCell> {
   copy(
     data: ClipboardCellData,
     isCutOperation: boolean,
     mode: ClipboardCopyOptions = "copyPaste"
-  ): TableCell[][] {
+  ): ClipboardTableCell[][] {
     const sheetId = data.sheetId;
 
     const { rowsIndexes, columnsIndexes, zones } = data;
 
     const copiedTablesIds = new Set<UID>();
-    const tableCells: TableCell[][] = [];
+    const tableCells: ClipboardTableCell[][] = [];
     for (const row of rowsIndexes) {
-      const tableCellsInRow: TableCell[] = [];
+      const tableCellsInRow: ClipboardTableCell[] = [];
       tableCells.push(tableCellsInRow);
       for (const col of columnsIndexes) {
         const position = { col, row, sheetId };
@@ -52,7 +36,7 @@ export class TableClipboardHandler extends AbstractCellClipboardHandler<TableCel
         }
         const coreTable = this.getters.getCoreTable(position);
         const tableZone = coreTable?.range.zone;
-        let copiedTable: CopiedTable | undefined = undefined;
+        let copiedTable: ClipboardCopiedTable | undefined = undefined;
         // Copy whole table
         if (
           !copiedTablesIds.has(table.id) &&
@@ -103,7 +87,7 @@ export class TableClipboardHandler extends AbstractCellClipboardHandler<TableCel
    * Get the style to copy for a cell. We need to copy both the table style and the cell style, because
    * UPDATE_CELL replace the whole style of the cell with the style of the command, it doesn't merge the two.
    */
-  private getTableStyleToCopy(cellPosition: CellPosition): TableStyle {
+  private getTableStyleToCopy(cellPosition: CellPosition): ClipboardTableStyle {
     const styleFromTable = removeFalsyAttributes({
       ...this.getters.getCellTableStyle(cellPosition),
       hideGridLines: false,
@@ -119,7 +103,7 @@ export class TableClipboardHandler extends AbstractCellClipboardHandler<TableCel
     };
   }
 
-  paste(target: ClipboardPasteTarget, content: TableCell[][], options: ClipboardOptions) {
+  paste(target: ClipboardPasteTarget, content: ClipboardTableCell[][], options: ClipboardOptions) {
     const zones = target.zones;
     const sheetId = target.sheetId;
     if (!options.isCutOperation) {
@@ -132,7 +116,7 @@ export class TableClipboardHandler extends AbstractCellClipboardHandler<TableCel
   private pasteFromCut(
     sheetId: UID,
     target: Zone[],
-    content: TableCell[][],
+    content: ClipboardTableCell[][],
     options?: ClipboardOptions
   ) {
     for (const row of content) {
@@ -153,7 +137,7 @@ export class TableClipboardHandler extends AbstractCellClipboardHandler<TableCel
     sheetId: UID,
     col: HeaderIndex,
     row: HeaderIndex,
-    tableCells: TableCell[][],
+    tableCells: ClipboardTableCell[][],
     clipboardOptions?: ClipboardOptions
   ) {
     for (let r = 0; r < tableCells.length; r++) {
@@ -177,7 +161,7 @@ export class TableClipboardHandler extends AbstractCellClipboardHandler<TableCel
 
   private pasteTableCell(
     sheetId: UID,
-    tableCell: TableCell,
+    tableCell: ClipboardTableCell,
     position: CellPosition,
     options?: ClipboardOptions
   ) {

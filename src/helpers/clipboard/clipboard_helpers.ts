@@ -1,16 +1,21 @@
 import { ClipboardHandler } from "../../clipboard_handlers/abstract_clipboard_handler";
+import { CellValue } from "../../types/cells";
 import {
   ClipboardCellData,
   ClipboardMIMEType,
   ClipboardOptions,
   ClipboardPasteTarget,
+  CompactCellHandlerData,
+  CompactClipboardCell,
   MinimalClipboardData,
   OSClipboardContent,
   ParsedOSClipboardContent,
+  SparseCellHandlerData,
   SpreadsheetClipboardData,
 } from "../../types/clipboard";
+import { Format, FormattedValue } from "../../types/format";
 import { AllowedImageMimeTypes } from "../../types/image";
-import { UID, Zone } from "../../types/misc";
+import { Style, UID, Zone } from "../../types/misc";
 import { SelectionStreamProcessor } from "../../types/selection_stream_processor";
 import { mergeOverlappingZones, positions, union } from "../zones";
 
@@ -124,27 +129,13 @@ function getOSheetDataFromHTML(htmlDocument: Document) {
 
 /**
  * Expand compact clipboard data back to the full format expected by
- * clipboard handlers. The compact format (produced by ClipboardPlugin.getSheetData)
- * stores handler data directly (flattened) and uses sparse 2D arrays.
- *
- * Handles two formats:
- * - Old format: has top-level 'cells' key directly (won't be needed as soon as cross-version
- *   compitiblity is droppen (see ADRM task))
- * - New flat format: data.cell is an array (handler data is flat)
+ * clipboard handlers.
  */
 function expandClipboardData(data: Record<string, any>): Record<string, any> {
-  // Old format: has top-level 'cells' key directly
-  if ("cells" in data && !data.cell) {
-    return data;
-  }
-
   const sheetId = data.sheetId;
-
-  // New flat format: data.cell is an array (the cells directly)
-  if (Array.isArray(data.cell)) {
+  if (data.cell) {
     return expandFlatClipboardData(data, sheetId);
   }
-
   return data;
 }
 
@@ -153,17 +144,49 @@ function expandClipboardData(data: Record<string, any>): Record<string, any> {
  * data.cell = [[cell, cell], ...], data.border = { rows, cols, items }, etc.
  */
 function expandFlatClipboardData(data: Record<string, any>, sheetId: string): Record<string, any> {
-  data.cell = data.cell.map((row: any[]) =>
-    row.map((cell: any) => {
+  const cellData = data.cell as CompactCellHandlerData;
+  const styleTable: Style[] = cellData.styleTable;
+  const formatTable: Format[] = cellData.formatTable;
+  const rawCells: (CompactClipboardCell | null)[][] = cellData.cells;
+
+  data.cell = rawCells.map((row) =>
+    row.map((cell) => {
       if (!cell) {
         return cell;
       }
+      // Restore style and format from deduplication tables.
+      const { styleIdx, formatIdx, ...dataToKeep } = cell;
+      const style: Style | undefined = styleIdx !== undefined ? styleTable[styleIdx] : undefined;
+      const format: Format | undefined =
+        formatIdx !== undefined ? formatTable[formatIdx] : undefined;
+
+      // Reconstruct evaluatedCell:
+      // - value: may have been stripped for plain literal cells; derive from content.
+      // - format: may have been stripped when equal to the cell format; fall back to format.
+      const isPlainLiteral = typeof cell.content === "string" && !cell.content.startsWith("=");
+
+      let ecValue: CellValue = null;
+      if (cell.evaluatedCell?.value !== undefined) {
+        ecValue = cell.evaluatedCell.value;
+      } else if (isPlainLiteral) {
+        ecValue = typeof cell.content === "string" ? cell.content : null;
+      }
+      const ecFormat: Format | undefined = cell.evaluatedCell?.format ?? format;
+      let formattedValue: FormattedValue = "";
+      if (ecValue !== null && ecValue !== undefined) {
+        formattedValue = ecValue.toString();
+      } else if (typeof cell.content === "string") {
+        formattedValue = cell.content;
+      }
+
       return {
-        ...cell,
+        ...dataToKeep,
+        style,
+        format,
         evaluatedCell: {
-          value: cell.evaluatedCell?.value ?? null,
-          format: cell.evaluatedCell?.format,
-          formattedValue: cell.evaluatedCell?.value?.toString?.() ?? cell.content ?? "",
+          value: ecValue,
+          format: ecFormat,
+          formattedValue,
         },
       };
     })
@@ -174,7 +197,7 @@ function expandFlatClipboardData(data: Record<string, any>, sheetId: string): Re
   for (const handlerName of sparse2DHandlers) {
     const handlerData = data[handlerName];
     if (handlerData?.items !== undefined) {
-      const defaultValue = getSparse2DDefaultValue(handlerName, sheetId);
+      const defaultValue = getSparse2DDefaultValue(handlerName);
       data[handlerName] = expandSparse2DArray(handlerData, defaultValue);
     }
   }
@@ -182,7 +205,7 @@ function expandFlatClipboardData(data: Record<string, any>, sheetId: string): Re
   return data;
 }
 
-function getSparse2DDefaultValue(handlerName: string, sheetId: string): any {
+function getSparse2DDefaultValue(handlerName: string): SparseCellHandlerData {
   switch (handlerName) {
     case "border":
       return null;

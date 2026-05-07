@@ -1,9 +1,14 @@
+import { CompiledFormula } from "../formulas/compiler";
 import { getPasteZones } from "../helpers/clipboard/clipboard_helpers";
+import { toXC } from "../helpers/coordinates";
 import { formatValue } from "../helpers/format/format";
 import { canonicalizeNumberValue } from "../helpers/locale";
 import { deepEquals } from "../helpers/misc";
 import { createPivotFormula } from "../helpers/pivot/pivot_helpers";
 import { isZoneInside } from "../helpers/zones";
+import { SquishedContent, Squisher } from "../plugins/core/squisher";
+import { Unsquisher } from "../plugins/core/unsquisher";
+import { Cell } from "../types/cells";
 import {
   ClipboardCellData,
   ClipboardCopyOptions,
@@ -29,11 +34,18 @@ export class CellClipboardHandler extends AbstractCellClipboardHandler<Clipboard
   ): ClipboardCell[][] | undefined {
     const sheetId = data.sheetId;
     const { rowsIndexes, columnsIndexes } = data;
-    const clippedCells: ClipboardCell[][] = [];
     const isCopyingOneCell = rowsIndexes.length === 1 && columnsIndexes.length === 1;
-    for (const row of rowsIndexes) {
-      const cellsInRow: ClipboardCell[] = [];
-      for (const col of columnsIndexes) {
+
+    // Pre-allocate the row-major result matrix so we can fill it directly
+    // while iterating col-major (required by the squisher).
+    const result: ClipboardCell[][] = rowsIndexes.map(() => new Array(columnsIndexes.length));
+    const squisher = new Squisher(this.getters);
+
+    for (let ci = 0; ci < columnsIndexes.length; ci++) {
+      const col = columnsIndexes[ci];
+
+      for (let ri = 0; ri < rowsIndexes.length; ri++) {
+        const row = rowsIndexes[ri];
         const position = { col, row, sheetId };
         let cell = this.getters.getCell(position);
         const evaluatedCell = this.getters.getEvaluatedCell(position);
@@ -75,24 +87,49 @@ export class CellClipboardHandler extends AbstractCellClipboardHandler<Clipboard
             };
           }
         }
-        cellsInRow.push({
-          content: !cell?.isFormula
-            ? cell?.content ?? ""
-            : cell.compiledFormula.toFormulaString(this.getters),
+
+        let compiledFormula = cell?.isFormula ? cell.compiledFormula : undefined;
+        const rawContent = !cell?.isFormula
+          ? cell?.content ?? ""
+          : cell.compiledFormula.toFormulaString(this.getters);
+
+        let squishedContent: SquishedContent = "";
+        if (rawContent) {
+          let tempCell: Cell;
+          if (compiledFormula) {
+            tempCell = { id: -1, isFormula: true, compiledFormula };
+          } else if (rawContent.startsWith("=")) {
+            // Formula string without a compiledFormula (e.g. pivot substitution cells).
+            // Compile it so the squisher treats it as a formula, not a plain number.
+            compiledFormula = CompiledFormula.Compile(rawContent, sheetId, this.getters);
+            tempCell = { id: -1, isFormula: true, compiledFormula };
+          } else {
+            const parsedValue = evaluatedCell.value;
+            tempCell = {
+              id: -1,
+              isFormula: false,
+              content: rawContent,
+              parsedValue: parsedValue !== null && parsedValue !== undefined ? parsedValue : "",
+            };
+          }
+          squishedContent = squisher.squish(tempCell, sheetId);
+        }
+
+        result[ri][ci] = {
+          content: squishedContent,
           style: cell?.style,
           format: cell?.format,
-          compiledFormula: cell?.isFormula ? cell?.compiledFormula : undefined,
+          compiledFormula,
           evaluatedCell: {
             value: evaluatedCell.value,
             format: evaluatedCell.format,
             formattedValue: evaluatedCell.formattedValue,
           },
-        });
+        };
       }
-      clippedCells.push(cellsInRow);
     }
 
-    return clippedCells;
+    return result;
   }
 
   isPasteAllowed(
@@ -202,8 +239,9 @@ export class CellClipboardHandler extends AbstractCellClipboardHandler<Clipboard
     cells: ClipboardCell[][],
     clipboardOptions?: ClipboardOptions
   ) {
+    const unsquishedCells = this.unsquishClipboardCells(cells, sheetId);
     const { originRows, originCols } = this.getOriginIndices(clipboardOptions?.originZones);
-    for (const [r, rowCells] of cells.entries()) {
+    for (const [r, rowCells] of unsquishedCells.entries()) {
       const originRow = originRows?.[r];
       const deltaRow = originRow !== undefined ? row + r - originRow : 0;
       for (const [c, origin] of rowCells.entries()) {
@@ -262,10 +300,17 @@ export class CellClipboardHandler extends AbstractCellClipboardHandler<Clipboard
     const targetCell = this.getters.getEvaluatedCell(target);
     const originFormat = origin?.format || origin.evaluatedCell.format;
 
+    let content = typeof origin.content === "string" ? origin.content : undefined;
     if (clipboardOption?.pasteOption === "asValue") {
+      // evaluatedCell.value may be absent for plain literal cells (stripped during HTML compaction).
+      // In that case, fall back to the content string which holds the literal value.
+      const value =
+        origin.evaluatedCell.value !== null && origin.evaluatedCell.value !== undefined
+          ? origin.evaluatedCell.value?.toString()
+          : content;
       this.dispatch("UPDATE_CELL", {
         ...target,
-        content: origin.evaluatedCell.value?.toString() || "",
+        content: value || "",
       });
       return;
     }
@@ -279,7 +324,6 @@ export class CellClipboardHandler extends AbstractCellClipboardHandler<Clipboard
       return;
     }
 
-    let content = origin?.content;
     if (origin?.compiledFormula?.hasDependencies && !clipboardOption?.isCutOperation) {
       content = this.getters.getTranslatedCellFormula(
         sheetId,
@@ -289,6 +333,17 @@ export class CellClipboardHandler extends AbstractCellClipboardHandler<Clipboard
       );
     } else if (origin?.compiledFormula?.hasDependencies) {
       content = this.getters.getFormulaMovedInSheet(sheetId, origin.compiledFormula);
+    } else if (
+      !origin?.compiledFormula &&
+      content?.startsWith("=") &&
+      !clipboardOption?.isCutOperation
+    ) {
+      // No compiledFormula (e.g. OS clipboard paste where it was stripped for size).
+      // Compile the formula string in the target context and apply the delta translation.
+      const compiled = CompiledFormula.Compile(content, sheetId, this.getters);
+      if (compiled.hasDependencies) {
+        content = this.getters.getTranslatedCellFormula(sheetId, deltaCol, deltaRow, compiled);
+      }
     }
     if (content !== "" || origin?.format || origin?.style) {
       this.dispatch("UPDATE_CELL", {
@@ -300,6 +355,53 @@ export class CellClipboardHandler extends AbstractCellClipboardHandler<Clipboard
     } else if (targetCell) {
       this.dispatch("CLEAR_CELL", target);
     }
+  }
+
+  /**
+   * Unsquish clipboard cells. The cells are squished in col-major order during copy.
+   * This reconstructs the full content for each cell before pasting.
+   */
+  private unsquishClipboardCells(cells: ClipboardCell[][], sourceSheetId: UID): ClipboardCell[][] {
+    const numRows = cells.length;
+    const numCols = cells[0]?.length ?? 0;
+
+    const squishedMap: Record<string, SquishedContent> = {};
+    for (let c = 0; c < numCols; c++) {
+      for (let r = 0; r < numRows; r++) {
+        const cell = cells[r][c];
+        if (cell && cell.content !== "") {
+          squishedMap[toXC(c, r)] = cell.content;
+        }
+      }
+    }
+
+    const unsquishedMap = new Map<string, { content?: string; compiled?: CompiledFormula }>();
+    const unsquisher = new Unsquisher();
+    for (const item of unsquisher.unsquishSheet(squishedMap, sourceSheetId, this.getters)) {
+      unsquishedMap.set(toXC(item.position.col, item.position.row), {
+        content: item.content,
+        compiled: item.compiled,
+      });
+    }
+
+    // Rebuild ClipboardCell[][] with unsquished (plain string) content.
+    // We intentionally do NOT propagate `unsquished.compiled` into `compiledFormula`:
+    // the unsquisher compiles formulas with the source sheetId, which may not exist in the
+    // target model (cross-spreadsheet paste). pasteCell will handle translation by compiling
+    // from the content string in the target context when needed.
+    return cells.map((row, r) =>
+      row.map((cell, c) => {
+        const unsquished = unsquishedMap.get(toXC(c, r));
+        const content = unsquished?.compiled
+          ? unsquished.compiled.toFormulaString(this.getters)
+          : unsquished?.content ?? "";
+        return {
+          ...cell,
+          content,
+          compiledFormula: cell.compiledFormula,
+        };
+      })
+    );
   }
 
   convertTextToClipboardData(text: string): ClipboardCell[][] {

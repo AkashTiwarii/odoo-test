@@ -15,17 +15,36 @@ import { getCurrentVersion } from "../../migrations/data";
 import { clipboardHandlersRegistries } from "../../registries/clipboardHandlersRegistries";
 import { _t } from "../../translation";
 import {
+  ClipboardCF,
   ClipboardCopyOptions,
   ClipboardData,
+  ClipboardDV,
   ClipboardMIMEType,
   ClipboardOptions,
+  ClipboardTable,
+  CompactCellHandlerData,
+  CompactClipboardCell,
+  CompactEvaluatedCell,
+  CompactSparse2DArray,
   MinimalClipboardData,
   OSClipboardContent,
+  SparseCellHandlerData,
   SpreadsheetClipboardData,
 } from "../../types/clipboard";
 import { Command, CommandResult, isCoreCommand, LocalCommand } from "../../types/commands";
 import { FileStore } from "../../types/files";
-import { ClipboardCell, Dimension, HeaderIndex, UID, Zone } from "../../types/misc";
+import { Format } from "../../types/format";
+import {
+  Border,
+  ClipboardCell,
+  Dimension,
+  HeaderIndex,
+  Maybe,
+  Merge,
+  Style,
+  UID,
+  Zone,
+} from "../../types/misc";
 import { GridRenderingContext } from "../../types/rendering";
 import { xmlEscape } from "../../xlsx/helpers/xml_helpers";
 import { UIPlugin, UIPluginConfig } from "../ui_plugin";
@@ -586,7 +605,7 @@ export class ClipboardPlugin extends UIPlugin {
           return row
             .map((c) =>
               this.getters.shouldShowFormulas() && c?.compiledFormula
-                ? c?.content || ""
+                ? c.compiledFormula.toFormulaString(this.getters)
                 : c.evaluatedCell?.formattedValue || ""
             )
             .join("\t");
@@ -810,12 +829,12 @@ export class ClipboardPlugin extends UIPlugin {
 // ---------------------------------------------------------------------------
 
 /** Sparse 2D array field descriptors for each handler */
-const SPARSE_FIELDS: Record<string, { isNonEmpty: (v: any) => boolean }> = {
-  border: { isNonEmpty: (v) => v !== null },
-  merge: { isNonEmpty: (v) => v !== undefined },
-  conditionalFormat: { isNonEmpty: (v) => v?.rules?.length > 0 },
-  dataValidation: { isNonEmpty: (v) => v?.rule !== undefined },
-  table: { isNonEmpty: (v) => v !== null && Object.keys(v).length > 0 },
+const SPARSE_FIELDS: Record<string, { isNonEmpty: (v: SparseCellHandlerData) => boolean }> = {
+  border: { isNonEmpty: (v: Border | null) => v !== null },
+  merge: { isNonEmpty: (v: Maybe<Merge>) => v !== undefined },
+  conditionalFormat: { isNonEmpty: (v: ClipboardCF) => (v?.rules?.length ?? 0) > 0 },
+  dataValidation: { isNonEmpty: (v: ClipboardDV) => v?.rule !== undefined },
+  table: { isNonEmpty: (v: ClipboardTable) => v !== null },
 };
 
 /**
@@ -825,7 +844,8 @@ const SPARSE_FIELDS: Record<string, { isNonEmpty: (v: any) => boolean }> = {
  * - Strips heavy/redundant fields from cell handler data
  * - Converts sparse 2D arrays to compact representations (borders, merges, etc.)
  */
-function compactData(copiedData: MinimalClipboardData): Record<string, unknown> {
+
+function compactData(copiedData: MinimalClipboardData) {
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(copiedData)) {
     if (value === undefined) {
@@ -836,45 +856,103 @@ function compactData(copiedData: MinimalClipboardData): Record<string, unknown> 
   return result;
 }
 
-function compactHandlerData(handlerName: string, data: any): unknown {
+function compactHandlerData(handlerName: string, data: unknown) {
   if (handlerName === "cell") {
-    return compactCellData(data);
+    return compactCellData(data as ClipboardCell[][]);
   }
   const sparseDescriptor = SPARSE_FIELDS[handlerName];
   if (sparseDescriptor) {
-    return compactSparse2DArray(data, sparseDescriptor.isNonEmpty);
+    return compactSparse2DArray(data as SparseCellHandlerData[][], sparseDescriptor.isNonEmpty);
   }
   return data;
 }
 
 /**
- * Strip evaluatedCell.formattedValue and position from cells —
- * they are only needed in-memory and can be reconstructed on paste from the zones.
+ * Strip evaluatedCell.formattedValue, position, and compiledFormula from cells —
+ * they are only needed in-memory. compiledFormula is a large object (tokens,
+ * rangeDependencies, …) that can be reconstructed via the Unsquisher from the
+ * squished `content` field on paste.
+ *
+ * Additionally:
+ * - evaluatedCell.value is stripped for plain literal cells (non-formula, non-squished)
+ *   because the value can be reconstructed from the content string on paste.
+ * - evaluatedCell.format is stripped when identical to the cell's own format field (redundant).
+ * - style and format values are deduplicated: the cell stores an integer index into
+ *   a shared table instead of repeating the full object/string for every cell.
  */
-function compactCellData(cells: any[][]): unknown {
-  return cells.map((row: any[]) =>
-    row.map((cell: any) => {
+function compactCellData(cells: ClipboardCell[][]): CompactCellHandlerData {
+  // Build deduplication tables for style and format.
+  const styleTable: Style[] = [];
+  const formatTable: Format[] = [];
+
+  const styleIndex = (style: Style): number => {
+    const stringifiedStyle = JSON.stringify(style);
+    const idx = styleTable.findIndex((s) => JSON.stringify(s) === stringifiedStyle);
+    if (idx !== -1) {
+      return idx;
+    }
+    styleTable.push(style);
+    return styleTable.length - 1;
+  };
+
+  const formatIndex = (format: Format): number => {
+    const idx = formatTable.indexOf(format);
+    if (idx !== -1) {
+      return idx;
+    }
+    formatTable.push(format);
+    return formatTable.length - 1;
+  };
+
+  const compactedCells: (CompactClipboardCell | null)[][] = cells.map((row) =>
+    row.map((cell) => {
       if (!cell) {
-        return cell;
+        return null;
       }
-      const { formattedValue, ...ec } = cell.evaluatedCell;
-      const { position, ...rest } = cell;
-      return { ...rest, evaluatedCell: ec };
+      const { formattedValue, format: ecFormat, ...ecRest } = cell.evaluatedCell;
+      const { compiledFormula, style, format, ...rest } = cell;
+
+      // evaluatedCell.value: drop for plain literal cells (non-formula, non-squished).
+      // These are cells whose content is a plain string not starting with "=".
+      const isPlainLiteral = typeof cell.content === "string" && !cell.content.startsWith("=");
+      const evaluatedCell: CompactEvaluatedCell = isPlainLiteral ? {} : { ...ecRest };
+
+      // evaluatedCell.format: drop when identical to the cell's own format (redundant).
+      if (ecFormat !== undefined && ecFormat !== format) {
+        evaluatedCell.format = ecFormat;
+      }
+
+      const result: CompactClipboardCell = { ...rest, evaluatedCell };
+
+      // Deduplicate style and format.
+      if (style !== undefined && style !== null) {
+        result.styleIdx = styleIndex(style);
+      }
+      if (format !== undefined) {
+        result.formatIdx = formatIndex(format);
+      }
+
+      return result;
     })
   );
+
+  return { cells: compactedCells, styleTable, formatTable };
 }
 
 /**
  * Replace a 2D array with a compact { rows, cols, items } object
  * that only stores non-empty entries.
  */
-function compactSparse2DArray(array2D: any[][], isNonEmpty: (entry: any) => boolean): unknown {
+function compactSparse2DArray<T extends SparseCellHandlerData>(
+  array2D: T[][],
+  isNonEmpty: (entry: T) => boolean
+): CompactSparse2DArray<T> {
   if (!array2D?.length) {
-    return array2D;
+    return { rows: 0, cols: 0, items: [] };
   }
   const rows = array2D.length;
   const cols = array2D[0]?.length ?? 0;
-  const items: { r: number; c: number; v: any }[] = [];
+  const items: { r: number; c: number; v: T }[] = [];
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < array2D[r].length; c++) {
       if (isNonEmpty(array2D[r][c])) {

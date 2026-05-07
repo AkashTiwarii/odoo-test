@@ -1,9 +1,9 @@
-import { UID, Zone } from "../types/misc";
 import { splitZoneForPaste } from "../helpers/clipboard/clipboard_helpers";
-import { ClipboardCellData, ClipboardOptions } from "../types/clipboard";
-import { ClipboardHandler } from "./abstract_clipboard_handler";
-import { CommandResult } from "../types/commands";
 import { doesAnyZoneCrossFrozenPane } from "../helpers/zones";
+import { ClipboardCellData, ClipboardOptions } from "../types/clipboard";
+import { CommandResult } from "../types/commands";
+import { UID, Zone } from "../types/misc";
+import { ClipboardHandler } from "./abstract_clipboard_handler";
 
 interface CopiedDimensions {
   width: number;

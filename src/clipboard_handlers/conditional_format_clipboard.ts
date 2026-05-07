@@ -1,16 +1,15 @@
 import { deepEquals } from "../helpers/misc";
 import { UuidGenerator } from "../helpers/uuid";
 import { positionToZone } from "../helpers/zones";
-import { ClipboardCellData, ClipboardOptions, ClipboardPasteTarget } from "../types/clipboard";
+import {
+  ClipboardCellData,
+  ClipboardCF,
+  ClipboardOptions,
+  ClipboardPasteTarget,
+} from "../types/clipboard";
 import { ConditionalFormat } from "../types/conditional_formatting";
 import { CellPosition, HeaderIndex, UID, Zone } from "../types/misc";
 import { AbstractCellClipboardHandler } from "./abstract_cell_clipboard_handler";
-
-type ClipboardCF =
-  | {
-      rules: ConditionalFormat[];
-    }
-  | undefined;
 
 export class ConditionalFormatClipboardHandler extends AbstractCellClipboardHandler<ClipboardCF> {
   private queuedChanges: Record<UID, { toAdd: Zone[]; toRemove: Zone[]; cf: ConditionalFormat }[]> =

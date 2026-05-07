@@ -4,6 +4,7 @@ import { CellValue } from "./cells";
 // MISC
 // -----------------------------------------------------------------------------
 import { CompiledFormula } from "../formulas/compiler";
+import { SquishedContent } from "../plugins/core/squisher";
 import { CommandResult } from "./commands";
 import { Format, FormattedValue } from "./format";
 import { Range } from "./range";
@@ -228,7 +229,7 @@ export type ClipboardEvaluatedCell = {
 
 export interface ClipboardCell {
   evaluatedCell: ClipboardEvaluatedCell;
-  content: string;
+  content: SquishedContent;
   style?: Style | undefined;
   format?: Format | undefined;
   compiledFormula?: CompiledFormula;
