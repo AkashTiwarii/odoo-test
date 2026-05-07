@@ -1,4 +1,5 @@
 import { CellValueType, EvaluatedCell } from "../types/cells";
+import { Format } from "../types/format";
 import { Locale } from "../types/locale";
 import { Lazy } from "../types/misc";
 import { lazy, memoize } from "./misc";
@@ -7,7 +8,7 @@ export interface StatisticFnResults {
   [name: string]:
     | {
         value: Lazy<number | string> | undefined;
-        format?: string;
+        format: Lazy<string>;
       }
     | undefined;
 }
@@ -16,7 +17,8 @@ export interface SelectionStatisticFunction {
   name: string;
   compute: (data: EvaluatedCell[], locale: Locale) => number | string;
   types: CellValueType[];
-  format?: string;
+  visible?: (data: EvaluatedCell[], locale: Locale) => boolean;
+  computeFormat: (data: EvaluatedCell[], locale: Locale) => Format;
 }
 
 export function computeStatisticFnResults(
@@ -33,12 +35,15 @@ export function computeStatisticFnResults(
   for (const fn of selectionStatisticFunctions) {
     let fnResult: Lazy<number | string> | undefined = undefined;
     const evaluatedCells = getCells(fn.types.sort().join(","));
+    if (fn.visible && !fn.visible(evaluatedCells, locale)) {
+      continue;
+    }
     if (evaluatedCells.length) {
       fnResult = lazy(() => fn.compute(evaluatedCells, locale));
     }
     statisticFnResults[fn.name] = {
       value: fnResult,
-      format: fn.format,
+      format: lazy(() => fn?.computeFormat?.(evaluatedCells, locale) ?? ""),
     };
   }
   return statisticFnResults;
