@@ -439,11 +439,17 @@ export class SelectionStreamProcessorImpl implements SelectionStreamProcessor {
     }
     const { left, right, top, bottom } = zone;
     const sheetId = this.getters.getActiveSheetId();
-    const refCol = this.getters.findVisibleHeader(sheetId, "COL", left, right);
-    const refRow = this.getters.findVisibleHeader(sheetId, "ROW", top, bottom);
-    if ((refRow === undefined || refCol === undefined) && !options?.bypassSelectionOutOfBound) {
+    const numberCols = this.getters.getNumberCols(sheetId);
+    const numberRows = this.getters.getNumberRows(sheetId);
+    if (left < 0 || right > numberCols - 1 || top < 0 || bottom > numberRows - 1) {
       return CommandResult.SelectionOutOfBound;
     }
+    //MATHO : old code
+    // const refCol = this.getters.findVisibleHeader(sheetId, "COL", left, right);
+    // const refRow = this.getters.findVisibleHeader(sheetId, "ROW", top, bottom);
+    // if ((refRow === undefined || refCol === undefined) && !options?.bypassSelectionOutOfBound) {
+    //   return CommandResult.SelectionOutOfBound;
+    // }
     return CommandResult.Success;
   }
 
@@ -504,9 +510,11 @@ export class SelectionStreamProcessorImpl implements SelectionStreamProcessor {
   ): HeaderIndex {
     const sheetId = this.getters.getActiveSheetId();
     if (delta === 0) {
+      //MATHO enlever ?
       return startingHeaderIndex;
     }
     const step = Math.sign(delta);
+    // const step = delta === 0 ? 1 : Math.sign(delta);
     let header = startingHeaderIndex + delta;
 
     while (isInPositionMerge(header)) {

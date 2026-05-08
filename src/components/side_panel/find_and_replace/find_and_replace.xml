@@ -94,7 +94,7 @@
           <ValidationMessages msgType="'info'">
             <t t-set-slot="info-text">
               <t t-out="hiddenSheetsWithMatchesTooltip"/>
-              <ul>
+              <ul class="o-hidden-sheets-list">
                 <li t-foreach="hiddenSheetsWithMatchesInfo" t-as="sheetName" t-key="sheetName">
                   <span t-out="sheetName"/>
                 </li>

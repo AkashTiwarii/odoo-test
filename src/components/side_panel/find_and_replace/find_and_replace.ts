@@ -53,13 +53,9 @@ export class FindAndReplacePanel extends Component<Props, SpreadsheetChildEnv> {
       searchOptions,
     } = this.store;
     let label =
-      count === 1
-        ? _t("%(count)s match in all sheets", { count })
-        : _t("%(count)s matches in all sheets", { count });
+      count === 1 ? _t("1 match in all sheets") : _t("%(count)s matches in all sheets", { count });
     if (searchOptions.includeHidden) {
-      hidden === 1
-        ? (label += ` (${_t("%(hidden)s is hidden", { hidden })})`)
-        : (label += ` (${_t("%(hidden)s are hidden", { hidden })})`);
+      label += this.hiddenLabel(hidden);
     }
     return label;
   }
@@ -75,12 +71,10 @@ export class FindAndReplacePanel extends Component<Props, SpreadsheetChildEnv> {
     );
     let label =
       count === 1
-        ? _t("%(count)s match in %(sheetName)s", { count, sheetName })
+        ? _t("1 match in %(sheetName)s", { sheetName })
         : _t("%(count)s matches in %(sheetName)s", { count, sheetName });
     if (searchOptions.includeHidden) {
-      hidden === 1
-        ? (label += ` (${_t("%(hidden)s is hidden", { hidden })})`)
-        : (label += ` (${_t("%(hidden)s are hidden", { hidden })})`);
+      label += this.hiddenLabel(hidden);
     }
     return label;
   }
@@ -98,8 +92,7 @@ export class FindAndReplacePanel extends Component<Props, SpreadsheetChildEnv> {
     const { sheetId, zone } = range;
     let label =
       count === 1
-        ? _t("%(count)s match in range %(range)s of %(sheetName)s", {
-            count,
+        ? _t("1 match in range %(range)s of %(sheetName)s", {
             range: zoneToXc(zone),
             sheetName: this.env.model.getters.getSheetName(sheetId),
           })
@@ -109,11 +102,15 @@ export class FindAndReplacePanel extends Component<Props, SpreadsheetChildEnv> {
             sheetName: this.env.model.getters.getSheetName(sheetId),
           });
     if (searchOptions.includeHidden) {
-      hidden === 1
-        ? (label += ` (${_t("%(hidden)s is hidden", { hidden })})`)
-        : (label += ` (${_t("%(hidden)s are hidden", { hidden })})`);
+      label += this.hiddenLabel(hidden);
     }
     return label;
+  }
+
+  private hiddenLabel(hidden: number) {
+    return hidden === 1
+      ? ` (${_t("1 is hidden")})`
+      : ` (${_t("%(hidden)s are hidden", { hidden })})`;
   }
 
   get searchInfo(): string[] {
