@@ -52,6 +52,7 @@ import {
 } from "../../../color";
 import { formatValue } from "../../../format/format";
 import { isDefined, range } from "../../../misc";
+import { fontSizeInPixels } from "../../../text_helper";
 import {
   MOVING_AVERAGE_TREND_LINE_XAXIS_ID,
   TREND_LINE_XAXIS_ID,
@@ -620,7 +621,7 @@ function getTextStyle(design: TitleDesign | undefined, defaultDesign: TitleDesig
     font: {
       weight: design?.bold ?? defaultDesign?.bold ? "bold" : "normal",
       style: design?.italic ?? defaultDesign?.italic ? "italic" : "normal",
-      size: design?.fontSize ?? defaultDesign?.fontSize,
+      size: fontSizeInPixels(design?.fontSize ?? defaultDesign.fontSize!),
     },
   } as const;
 }

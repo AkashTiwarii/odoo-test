@@ -4,7 +4,11 @@ import {
   DEFAULT_SCORECARD_BASELINE_COLOR_DOWN,
   DEFAULT_SCORECARD_BASELINE_COLOR_UP,
 } from "../../../../src/constants";
-import { createAccountingFormat, getContextFontSize } from "../../../../src/helpers";
+import {
+  createAccountingFormat,
+  fontSizeInPixels,
+  getContextFontSize,
+} from "../../../../src/helpers";
 import { chartMutedFontColor, drawScoreChart } from "../../../../src/helpers/figures/charts";
 import {
   ScorecardChartConfig,
@@ -156,6 +160,40 @@ describe("Scorecard charts computation", () => {
     expect(chartDesign.baseline?.text).toEqual("1");
     expect(chartDesign.baselineDescr?.text).toEqual(" desc");
     expect(chartDesign.key?.text).toEqual("2");
+  });
+
+  test("Title font size is converted from points to pixels", () => {
+    createScorecardChart(
+      model,
+      { keyValue: "A1", baseline: "B1", title: { text: "hello", fontSize: 24 } },
+      chartId
+    );
+    const chartDesign = getChartDesign(model, chartId, sheetId);
+
+    expect(getContextFontSize(chartDesign.title!.style.font)).toEqual(fontSizeInPixels(24));
+  });
+
+  test("Key and baseline font sizes are converted from points to pixels", () => {
+    createScorecardChart(
+      model,
+      {
+        keyValue: "A1",
+        keyDescr: { text: "keykey", fontSize: 24 },
+        baseline: "B1",
+        baselineDescr: { text: "baselineDescr", fontSize: 28 },
+      },
+      chartId
+    );
+    const chartDesign = getChartDesign(model, chartId, sheetId);
+
+    expect(getContextFontSize(chartDesign.key!.style.font)).toEqual(fontSizeInPixels(24));
+    expect(getContextFontSize(chartDesign.keyDescr!.style.font)).toEqual(
+      fontSizeInPixels(Math.floor(0.9 * 24))
+    );
+    expect(getContextFontSize(chartDesign.baseline!.style.font)).toEqual(fontSizeInPixels(28));
+    expect(getContextFontSize(chartDesign.baselineDescr!.style.font)).toEqual(
+      fontSizeInPixels(Math.floor(0.9 * 28))
+    );
   });
 
   test("Baseline = 0 correctly displayed", () => {

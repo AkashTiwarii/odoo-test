@@ -1,8 +1,9 @@
 import { Component, useEffect, useRef, useState } from "@odoo/owl";
 import { ActionSpec, createActions } from "../../../actions/action";
-import { DEFAULT_CAROUSEL_TITLE_STYLE } from "../../../constants";
+import { CHART_TITLE_FONT_SIZE, DEFAULT_CAROUSEL_TITLE_STYLE } from "../../../constants";
 import { chartStyleToCellStyle, deepEquals } from "../../../helpers";
 import { getCarouselItemTitle } from "../../../helpers/carousel_helpers";
+import { fontSizeInPixels } from "../../../helpers/text_helper";
 import { chartComponentRegistry } from "../../../registries/chart_types";
 import { Store, useStore } from "../../../store_engine";
 import { _t } from "../../../translation";
@@ -126,6 +127,7 @@ export class CarouselFigure extends Component<Props, SpreadsheetChildEnv> {
 
   get titleStyle(): string {
     const style = { ...DEFAULT_CAROUSEL_TITLE_STYLE, ...this.carousel.title };
+    style.fontSize = fontSizeInPixels(style.fontSize ?? CHART_TITLE_FONT_SIZE);
     return cssPropertiesToCss(cellTextStyleToCss(chartStyleToCellStyle(style)));
   }
 
