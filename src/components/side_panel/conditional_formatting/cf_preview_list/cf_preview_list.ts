@@ -1,5 +1,4 @@
 import { Component, useRef } from "@odoo/owl";
-import { localizeCFRule } from "../../../../helpers/locale";
 import { UuidGenerator } from "../../../../helpers/uuid";
 import { zoneToXc } from "../../../../helpers/zones";
 import { ConditionalFormat } from "../../../../types/conditional_formatting";
@@ -24,13 +23,7 @@ export class ConditionalFormatPreviewList extends Component<Props, SpreadsheetCh
   private cfListRef = useRef("cfList");
 
   get conditionalFormats(): ConditionalFormat[] {
-    const cfs = this.env.model.getters.getConditionalFormats(
-      this.env.model.getters.getActiveSheetId()
-    );
-    return cfs.map((cf) => ({
-      ...cf,
-      rule: localizeCFRule(cf.rule, this.env.model.getters.getLocale()),
-    }));
+    return this.env.model.getters.getConditionalFormats(this.env.model.getters.getActiveSheetId());
   }
 
   getPreviewDivStyle(cf: ConditionalFormat): string {
