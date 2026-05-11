@@ -868,7 +868,7 @@ describe("UI of conditional formats", () => {
       await click(fixture, selectors.buttonCancel);
       await click(fixture, selectors.buttonAdd);
       expect((document.querySelector(selectors.ruleEditor.range) as HTMLInputElement).value).toBe(
-        "A1"
+        "Sheet1!A1"
       );
       expect(selectors.ruleEditor.editor.operatorInput).toHaveText("Is not empty");
     });
@@ -1614,8 +1614,8 @@ describe("Integration tests", () => {
     await nextTick();
     const ranges = document.querySelectorAll(selectors.ruleEditor.range);
     expect(ranges).toHaveLength(2);
-    expect((ranges[0] as HTMLInputElement).value).toBe("B2");
-    expect((ranges[1] as HTMLInputElement).value).toBe("C3");
+    expect((ranges[0] as HTMLInputElement).value).toBe("Sheet1!B2");
+    expect((ranges[1] as HTMLInputElement).value).toBe("Sheet1!C3");
   });
 
   test("switching sheet keeps CF Editor open", async () => {
@@ -1658,29 +1658,6 @@ describe("Integration tests", () => {
     activateSheet(model, "42");
     await nextTick();
     expect(fixture.querySelector(selectors.editorPanel)).not.toBeNull();
-  });
-
-  test("CF Editor range title shows sheet name when on a different sheet", async () => {
-    const range = "A1:A2";
-    const cfSheetId = model.getters.getActiveSheetId();
-    const cfSheetName = model.getters.getSheetName(cfSheetId);
-    createSheet(model, { sheetId: "sh2" });
-
-    addEqualCf(model, range, { bold: false, fillColor: "#ff0000" }, "2");
-    const cf = model.getters.getConditionalFormats(cfSheetId)[0];
-    env.openSidePanel("ConditionalFormattingEditor", {
-      cf,
-      isNewCf: false,
-      sheetId: cfSheetId,
-    });
-
-    await nextTick();
-    const titleBefore = fixture.querySelector(".o-cf-range .o-section-title")!.textContent;
-    expect(titleBefore).not.toContain(cfSheetName);
-    activateSheet(model, "sh2");
-    await nextTick();
-    const titleAfter = fixture.querySelector(".o-cf-range .o-section-title")!.textContent;
-    expect(titleAfter).toContain(cfSheetName);
   });
 
   test("CF Editor saves to its original sheet when saving from a different sheet", async () => {
@@ -1731,5 +1708,28 @@ describe("Integration tests", () => {
     });
     expect(model.getters.getConditionalFormats("sh2")).toHaveLength(0);
     expect(model.getters.getActiveSheetId()).toBe(cfSheetId);
+  });
+
+  test("Create a new rule with different sheets duplicate the rule in both sheets", async () => {
+    const range = "A1:A2";
+    const cfSheetId = model.getters.getActiveSheetId();
+    createSheet(model, { sheetId: "sh2", name: "Sheet2" });
+    addEqualCf(model, range, { bold: false, fillColor: "#ff0000" }, "2");
+    const cf = model.getters.getConditionalFormats(cfSheetId)[0];
+    env.openSidePanel("ConditionalFormattingEditor", {
+      cf,
+      isNewCf: false,
+      sheetId: cfSheetId,
+    });
+    await nextTick();
+    await simulateClick(".o-add-selection");
+    const range2 = document.querySelectorAll(".o-selection-input input")[1];
+    await setInputValueAndTrigger(range2, "Sheet2!B1");
+    await simulateClick(".o-cf-save");
+
+    expect(model.getters.getConditionalFormats("sh2")).toHaveLength(1);
+    expect(model.getters.getConditionalFormats("sh2")[0].ranges).toEqual(["B1"]);
+    expect(model.getters.getConditionalFormats(cfSheetId)).toHaveLength(1);
+    expect(model.getters.getConditionalFormats(cfSheetId)[0].ranges).toEqual(["A1:A2"]);
   });
 });
