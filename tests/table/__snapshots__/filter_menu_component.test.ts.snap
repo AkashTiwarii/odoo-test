@@ -25,7 +25,9 @@ exports[`Filter menu component Filter Tests Filter menu is correctly rendered 1`
   <div
     class="o-filter-menu-content"
   >
-    <div>
+    <div
+      class="o-section"
+    >
       <div
         class="o_side_panel_collapsible_title o-fw-bold d-flex align-items-center"
       >
@@ -56,6 +58,8 @@ exports[`Filter menu component Filter Tests Filter menu is correctly rendered 1`
             Filter by criterion
           </div>
         </div>
+        
+        
       </div>
       <div
         class="os-collapse d-none"
@@ -79,7 +83,9 @@ exports[`Filter menu component Filter Tests Filter menu is correctly rendered 1`
       
     </div>
     
-    <div>
+    <div
+      class="o-section"
+    >
       <div
         class="o_side_panel_collapsible_title o-fw-bold d-flex align-items-center"
       >
@@ -110,6 +116,8 @@ exports[`Filter menu component Filter Tests Filter menu is correctly rendered 1`
             Filter by values
           </div>
         </div>
+        
+        
       </div>
       <div
         class="os-collapse"
