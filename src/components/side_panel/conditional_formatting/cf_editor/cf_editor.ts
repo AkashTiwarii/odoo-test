@@ -49,7 +49,7 @@ export class ConditionalFormattingEditor extends Component<Props, SpreadsheetChi
     useEffect(
       (isCfRemoved) => {
         if (isCfRemoved) {
-          this.closeSidePanel();
+          this.closeEditor();
         }
       },
       () => [this.isEditedCfRemoved]
@@ -88,7 +88,7 @@ export class ConditionalFormattingEditor extends Component<Props, SpreadsheetChi
     this.store.updateConditionalFormat({});
     const isSuccessful = this.store.state.errors.length === 0;
     if (isSuccessful) {
-      this.closeSidePanel();
+      this.closeEditor();
     }
   }
 
@@ -109,10 +109,10 @@ export class ConditionalFormattingEditor extends Component<Props, SpreadsheetChi
         });
       }
     }
-    this.closeSidePanel();
+    this.closeEditor();
   }
 
-  closeSidePanel() {
+  closeEditor() {
     this.env.model.dispatch("ACTIVATE_SHEET", {
       sheetIdTo: this.props.sheetId,
       sheetIdFrom: this.env.model.getters.getActiveSheetId(),
