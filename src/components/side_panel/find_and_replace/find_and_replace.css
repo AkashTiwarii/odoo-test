@@ -28,5 +28,8 @@
         }
       }
     }
+    .o-hidden-sheets-list {
+      margin-bottom: 0px;
+    }
   }
 }

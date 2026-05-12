@@ -5,15 +5,18 @@ import { SpreadsheetChildEnv } from "../../types/spreadsheet_env";
 interface Props {
   messages: string[];
   msgType: "warning" | "error" | "info";
-  singleBox?: boolean;
 }
 
 export class ValidationMessages extends Component<Props, SpreadsheetChildEnv> {
   static template = "o-spreadsheet-ValidationMessages";
   static props = {
-    messages: Array,
+    messages: { type: Array, optional: true },
     msgType: String,
-    singleBox: { type: Boolean, optional: true },
+    slots: { type: Object, optional: true },
+  };
+
+  static defaultProps = {
+    messages: [],
   };
 
   get divClasses() {
@@ -24,9 +27,5 @@ export class ValidationMessages extends Component<Props, SpreadsheetChildEnv> {
       return "o-validation-info";
     }
     return "o-validation-error";
-  }
-
-  get alertBoxes(): string[][] {
-    return this.props.singleBox ? [this.props.messages] : this.props.messages.map((msg) => [msg]);
   }
 }

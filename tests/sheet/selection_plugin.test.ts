@@ -354,6 +354,7 @@ describe("simple selection", () => {
   });
 
   test("selection is clipped to sheet size", () => {
+    //MATHO passe pas
     const model = new Model({ sheets: [{ colNumber: 3, rowNumber: 3 }] });
     setSelection(model, ["A1:Z20"]);
     const zone = toZone("A1:C3");
@@ -598,6 +599,7 @@ describe("multiple sheets", () => {
 });
 
 describe("Alter selection starting from hidden cells", () => {
+  //MATHO passe pas
   test("Cannot change selection if the current one is completely hidden", () => {
     const model = new Model({ sheets: [{ colNumber: 5, rowNumber: 2 }] });
     selectCell(model, "C1");
@@ -611,6 +613,7 @@ describe("Alter selection starting from hidden cells", () => {
   });
 
   test("Cannot move position vertically from hidden column", () => {
+    //MATHO passe pas
     const model = new Model({ sheets: [{ colNumber: 5, rowNumber: 2 }] });
     selectCell(model, "C1");
     hideColumns(model, ["C"]);
@@ -644,6 +647,7 @@ describe("Alter selection starting from hidden cells", () => {
   );
 
   test.each([
+    //MATHO 2 ne passent pas
     [["A"], "A1", "A1"], // won't move
     [["A"], "A1:B1", "A1:B2"],
     [["A", "B"], "A1:B1", "A1:B1"], //won't move
@@ -683,11 +687,12 @@ describe("Alter selection starting from hidden cells", () => {
   );
 
   test.each([
+    //MATHO passent pas 1 et 3
     [[0], "A1", "A1"], // won't move
     [[0], "A1:A2", "A1:B2"],
     [[0, 1], "A1:A2", "A1:A2"], // won't move
     [[0, 2], "A1:A3", "A1:B3"],
-  ])("Alter selection horizontally from hidden col", (hiddenRows, startPosition, endPosition) => {
+  ])("Alter selection horizontally from hidden row", (hiddenRows, startPosition, endPosition) => {
     const model = new Model();
     setSelection(model, [startPosition]);
     hideRows(model, hiddenRows);

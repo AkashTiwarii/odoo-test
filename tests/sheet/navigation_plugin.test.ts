@@ -296,6 +296,7 @@ describe("Navigation starting from hidden cells", () => {
   });
 
   test("Cannot move position vertically from hidden column", () => {
+    //MATHO passe pas
     const model = new Model({ sheets: [{ colNumber: 5, rowNumber: 2 }] });
     selectCell(model, "C1");
     hideColumns(model, ["C"]);
