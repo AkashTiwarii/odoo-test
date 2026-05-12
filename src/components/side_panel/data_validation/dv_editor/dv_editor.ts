@@ -127,25 +127,19 @@ export class DataValidationEditor extends Component<Props, SpreadsheetChildEnv> 
 
   get dispatchPayload(): Omit<AddDataValidationCommand, "type">[] | undefined {
     const rule = { ...this.state.rule, ranges: undefined };
-    let errors = [] as CancelledReason[];
     const ranges = this.state.rule.ranges.map((xc) => {
       const { sheetName } = splitReference(xc);
       const sheetId = this.env.model.getters.getSheetIdByName(sheetName);
       if (sheetName && !sheetId) {
-        errors = [CommandResult.InvalidRange];
+        return this.env.model.getters.getRangeDataFromXc(undefined, xc);
       }
       return this.env.model.getters.getRangeDataFromXc(this.props.sheetId, xc);
     });
-    if (errors.length) {
-      this.state.errors = errors;
-      return;
-    } else {
-      this.state.errors = [];
-    }
     if (!ranges.length) {
       this.state.errors = [CommandResult.EmptyRange];
       return;
     }
+    this.state.errors = [];
     const rangesBySheet = Object.groupBy(ranges, (range) => range._sheetId);
 
     const locale = this.env.model.getters.getLocale();
