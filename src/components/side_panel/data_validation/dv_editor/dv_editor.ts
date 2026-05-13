@@ -1,5 +1,6 @@
 import { Component, ComponentConstructor, useState } from "@odoo/owl";
 import { canonicalizeContent, localizeDataValidationRule } from "../../../../helpers/locale";
+import { getFullReference, splitReference } from "../../../../helpers/references";
 import { zoneToXc } from "../../../../helpers/zones";
 import {
   criterionComponentRegistry,
@@ -7,7 +8,11 @@ import {
 } from "../../../../registries/criterion_component_registry";
 import { criterionEvaluatorRegistry } from "../../../../registries/criterion_registry";
 import { _t } from "../../../../translation";
-import { AddDataValidationCommand, CancelledReason } from "../../../../types/commands";
+import {
+  AddDataValidationCommand,
+  CancelledReason,
+  CommandResult,
+} from "../../../../types/commands";
 import {
   availableDataValidationOperators,
   DataValidationCriterion,
@@ -26,6 +31,7 @@ interface Props {
   ruleId: UID;
   onCancel?: () => void;
   onCloseSidePanel: () => void;
+  sheetId: UID;
 }
 
 interface State {
@@ -41,6 +47,7 @@ export class DataValidationEditor extends Component<Props, SpreadsheetChildEnv> 
     ruleId: String,
     onCancel: { type: Function, optional: true },
     onCloseSidePanel: Function,
+    sheetId: String,
   };
 
   state = useState<State>({
@@ -48,21 +55,17 @@ export class DataValidationEditor extends Component<Props, SpreadsheetChildEnv> 
     errors: [],
     isTypeUpdated: false,
   });
-  private editingSheetId!: UID;
 
   setup() {
-    this.editingSheetId = this.env.model.getters.getActiveSheetId();
     const rule = this.env.model.getters.getDataValidationRule(
-      this.editingSheetId,
+      this.props.sheetId,
       this.props.ruleId
     );
     if (rule) {
       const locale = this.env.model.getters.getLocale();
       this.state.rule = {
         ...localizeDataValidationRule(rule, locale),
-        ranges: rule.ranges.map((range) =>
-          this.env.model.getters.getRangeString(range, this.editingSheetId)
-        ),
+        ranges: rule.ranges.map((range) => this.env.model.getters.getRangeString(range)),
       };
     }
   }
@@ -86,20 +89,59 @@ export class DataValidationEditor extends Component<Props, SpreadsheetChildEnv> 
 
   onCancel() {
     this.props.onCancel?.();
+    this.env.model.dispatch("ACTIVATE_SHEET", {
+      sheetIdTo: this.props.sheetId,
+      sheetIdFrom: this.env.model.getters.getActiveSheetId(),
+    });
     this.env.replaceSidePanel("DataValidation", `DataValidationEditor_${this.props.ruleId}`);
   }
 
   onSave() {
-    const result = this.env.model.dispatch("ADD_DATA_VALIDATION_RULE", this.dispatchPayload);
-    if (!result.isSuccessful) {
-      this.state.errors = result.reasons;
+    const dispatchPayload = this.dispatchPayload;
+    if (!dispatchPayload) {
       return;
     }
+    for (const payload of dispatchPayload) {
+      const result = this.env.model.dispatch("ADD_DATA_VALIDATION_RULE", payload);
+      if (!result.isSuccessful) {
+        this.state.errors = result.reasons;
+        return;
+      }
+    }
+    this.env.model.dispatch("ACTIVATE_SHEET", {
+      sheetIdTo: this.props.sheetId,
+      sheetIdFrom: this.env.model.getters.getActiveSheetId(),
+    });
     this.env.replaceSidePanel("DataValidation", `DataValidationEditor_${this.props.ruleId}`);
   }
 
-  get dispatchPayload(): Omit<AddDataValidationCommand, "type"> {
+  get rangeTitle(): string {
+    if (this.env.model.getters.getActiveSheetId() !== this.props.sheetId) {
+      return _t(
+        "Apply to ranges: (on %s)",
+        this.env.model.getters.getSheetName(this.props.sheetId)
+      );
+    }
+    return _t("Apply to ranges:");
+  }
+
+  get dispatchPayload(): Omit<AddDataValidationCommand, "type">[] | undefined {
     const rule = { ...this.state.rule, ranges: undefined };
+    const ranges = this.state.rule.ranges.map((xc) => {
+      const { sheetName } = splitReference(xc);
+      const sheetId = this.env.model.getters.getSheetIdByName(sheetName);
+      if (sheetName && !sheetId) {
+        return this.env.model.getters.getRangeDataFromXc(undefined, xc);
+      }
+      return this.env.model.getters.getRangeDataFromXc(this.props.sheetId, xc);
+    });
+    if (!ranges.length) {
+      this.state.errors = [CommandResult.EmptyRange];
+      return;
+    }
+    this.state.errors = [];
+    const rangesBySheet = Object.groupBy(ranges, (range) => range._sheetId);
+
     const locale = this.env.model.getters.getLocale();
 
     const criterion = rule.criterion;
@@ -110,13 +152,12 @@ export class DataValidationEditor extends Component<Props, SpreadsheetChildEnv> 
       .filter((value) => value && value.trim() !== "")
       .map((value) => canonicalizeContent(value, locale));
     rule.criterion = { ...criterion, values };
-    return {
-      sheetId: this.editingSheetId,
-      ranges: this.state.rule.ranges.map((xc) =>
-        this.env.model.getters.getRangeDataFromXc(this.editingSheetId, xc)
-      ),
+
+    return Object.entries(rangesBySheet).map(([sheetId, sheetRanges]) => ({
+      sheetId,
+      ranges: sheetRanges!,
       rule,
-    };
+    }));
   }
 
   get dvCriterionOptions(): ValueAndLabel[] {
@@ -124,10 +165,9 @@ export class DataValidationEditor extends Component<Props, SpreadsheetChildEnv> 
   }
 
   get defaultDataValidationRule(): DataValidationRuleData {
-    const sheetId = this.env.model.getters.getActiveSheetId();
-    const ranges = this.env.model.getters
-      .getSelectedZones()
-      .map((zone) => zoneToXc(this.env.model.getters.getUnboundedZone(sheetId, zone)));
+    const sheetName = this.env.model.getters.getActiveSheetName();
+    const zones = this.env.model.getters.getSelectedZones();
+    const ranges = zones.map((zone) => getFullReference(sheetName, zoneToXc(zone)));
     return {
       id: this.props.ruleId,
       criterion: { type: "containsText", values: [""] },

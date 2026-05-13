@@ -6,6 +6,7 @@
           ranges="state.rule.ranges"
           onSelectionChanged="(ranges) => this.onRangesChanged(ranges)"
           required="true"
+          prefixSheet="true"
         />
       </Section>
       <Section class="'pt-0'">
@@ -24,6 +25,7 @@
             criterion="state.rule.criterion"
             onCriterionChanged.bind="onCriterionChanged"
             autofocus="state.isTypeUpdated"
+            sheetId="this.props.sheetId"
           />
         </div>
       </Section>
