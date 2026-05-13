@@ -8,6 +8,7 @@ import {
   SunburstChartDefinition,
   WaterfallChartDefinition,
 } from "../../../../types/chart";
+import { fontSizeInPixels } from "../../../text_helper";
 import { formatChartDatasetValue } from "../chart_common";
 
 export function getChartShowValues(
@@ -36,7 +37,9 @@ export function getSunburstShowValues(
     showLabels: definition.showLabels ?? SunburstChartDefaults.showLabels,
     showValues: definition.showValues ?? SunburstChartDefaults.showValues,
     style: {
-      fontSize: definition.valuesDesign?.fontSize ?? SunburstChartDefaults.valuesDesign.fontSize,
+      fontSize: fontSizeInPixels(
+        definition.valuesDesign?.fontSize ?? SunburstChartDefaults.valuesDesign.fontSize!
+      ),
       align: definition.valuesDesign?.align ?? SunburstChartDefaults.valuesDesign.align,
       bold: definition.valuesDesign?.bold ?? SunburstChartDefaults.valuesDesign.bold,
       italic: definition.valuesDesign?.italic ?? SunburstChartDefaults.valuesDesign.italic,

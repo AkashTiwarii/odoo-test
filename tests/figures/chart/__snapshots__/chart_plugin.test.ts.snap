@@ -90,7 +90,7 @@ exports[`Linear/Time charts font color is white with a dark background color 1`]
           "color": "#C8C8C8",
           "display": true,
           "font": {
-            "size": 16,
+            "size": 21,
             "style": "normal",
             "weight": "normal",
           },
@@ -355,7 +355,7 @@ exports[`Linear/Time charts snapshot test of chartJS configuration for date char
           "color": "#666666",
           "display": true,
           "font": {
-            "size": 16,
+            "size": 21,
             "style": "normal",
             "weight": "normal",
           },
@@ -642,7 +642,7 @@ exports[`Linear/Time charts snapshot test of chartJS configuration for linear ch
           "color": "#666666",
           "display": true,
           "font": {
-            "size": 16,
+            "size": 21,
             "style": "normal",
             "weight": "normal",
           },
@@ -893,7 +893,7 @@ exports[`datasource tests create a chart with stacked bar 1`] = `
           "color": "#666666",
           "display": true,
           "font": {
-            "size": 16,
+            "size": 21,
             "style": "normal",
             "weight": "normal",
           },
@@ -1125,7 +1125,7 @@ exports[`datasource tests create chart with a dataset of one cell (no title) 1`]
           "color": "#666666",
           "display": true,
           "font": {
-            "size": 16,
+            "size": 21,
             "style": "normal",
             "weight": "normal",
           },
@@ -1377,7 +1377,7 @@ exports[`datasource tests create chart with column datasets 1`] = `
           "color": "#666666",
           "display": true,
           "font": {
-            "size": 16,
+            "size": 21,
             "style": "normal",
             "weight": "normal",
           },
@@ -1649,7 +1649,7 @@ exports[`datasource tests create chart with column datasets with category title 
           "color": "#666666",
           "display": true,
           "font": {
-            "size": 16,
+            "size": 21,
             "style": "normal",
             "weight": "normal",
           },
@@ -1921,7 +1921,7 @@ exports[`datasource tests create chart with column datasets without series title
           "color": "#666666",
           "display": true,
           "font": {
-            "size": 16,
+            "size": 21,
             "style": "normal",
             "weight": "normal",
           },
@@ -2175,7 +2175,7 @@ exports[`datasource tests create chart with only the dataset title (no data) 1`]
           "color": "#666666",
           "display": true,
           "font": {
-            "size": 16,
+            "size": 21,
             "style": "normal",
             "weight": "normal",
           },
@@ -2429,7 +2429,7 @@ exports[`datasource tests create chart with rectangle dataset 1`] = `
           "color": "#666666",
           "display": true,
           "font": {
-            "size": 16,
+            "size": 21,
             "style": "normal",
             "weight": "normal",
           },
@@ -2701,7 +2701,7 @@ exports[`datasource tests create chart with row datasets 1`] = `
           "color": "#666666",
           "display": true,
           "font": {
-            "size": 16,
+            "size": 21,
             "style": "normal",
             "weight": "normal",
           },
@@ -2973,7 +2973,7 @@ exports[`datasource tests create chart with row datasets with category title 1`]
           "color": "#666666",
           "display": true,
           "font": {
-            "size": 16,
+            "size": 21,
             "style": "normal",
             "weight": "normal",
           },
@@ -3245,7 +3245,7 @@ exports[`datasource tests create chart with row datasets without series title 1`
           "color": "#666666",
           "display": true,
           "font": {
-            "size": 16,
+            "size": 21,
             "style": "normal",
             "weight": "normal",
           },
