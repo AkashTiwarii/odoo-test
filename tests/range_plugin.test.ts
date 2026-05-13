@@ -1,5 +1,5 @@
 import { CorePlugin, coreTypes, Model } from "../src";
-import { duplicateRangeInDuplicatedSheet } from "../src/helpers";
+import { duplicateRangeInDuplicatedSheet, numberToLetters } from "../src/helpers";
 import { corePluginRegistry } from "../src/plugins";
 import { Command, Range, RangeAdapterFunctions } from "../src/types";
 import { CellErrorType } from "../src/types/errors";
@@ -667,6 +667,20 @@ describe("full column range", () => {
     addRows(m, "before", 0, 1);
     expect(m.getters.getUsedRanges()[1]).toEqual("B2:C");
   });
+  test("full-column range updates correctly on row insertions and deletions", () => {
+    const getBottom = () => m.getters.getRanges()[0].zone.bottom;
+    let bottom = getBottom();
+    addRows(m, "after", bottom, 10);
+    expect(getBottom()).toBe(bottom + 10);
+
+    bottom = getBottom();
+    deleteRows(m, [bottom - 1]);
+    expect(getBottom()).toBe(bottom - 1);
+
+    bottom = getBottom();
+    addRows(m, "after", bottom, 1);
+    expect(getBottom()).toBe(bottom + 1);
+  });
 });
 
 describe("full row range", () => {
@@ -717,6 +731,20 @@ describe("full row range", () => {
     m.dispatch("USE_RANGE", { sheetId: m.getters.getActiveSheetId(), rangesXC: ["A2:3"] });
     addColumns(m, "before", "A", 1);
     expect(m.getters.getUsedRanges()[1]).toEqual("B2:3");
+  });
+  test("full-row range updates correctly on column insertions and deletions", () => {
+    const getRight = () => m.getters.getRanges()[0].zone.right;
+    let right = getRight();
+    addColumns(m, "after", numberToLetters(right), 10);
+    expect(getRight()).toBe(right + 10);
+
+    right = getRight();
+    deleteColumns(m, [numberToLetters(right - 1)]);
+    expect(getRight()).toBe(right - 1);
+
+    right = getRight();
+    addColumns(m, "after", numberToLetters(right), 1);
+    expect(getRight()).toBe(right + 1);
   });
 });
 
