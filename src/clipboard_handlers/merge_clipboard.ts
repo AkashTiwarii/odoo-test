@@ -3,16 +3,8 @@ import { ClipboardCellData, ClipboardOptions, ClipboardPasteTarget } from "../ty
 import { CellPosition, HeaderIndex, Maybe, Merge, UID } from "../types/misc";
 import { AbstractCellClipboardHandler } from "./abstract_cell_clipboard_handler";
 
-interface ClipboardContent {
-  sheetId: UID;
-  merges: Maybe<Merge>[][];
-}
-
-export class MergeClipboardHandler extends AbstractCellClipboardHandler<
-  ClipboardContent,
-  Maybe<Merge>
-> {
-  copy(data: ClipboardCellData): ClipboardContent | undefined {
+export class MergeClipboardHandler extends AbstractCellClipboardHandler<Maybe<Merge>> {
+  copy(data: ClipboardCellData): Maybe<Merge>[][] | undefined {
     const sheetId = this.getters.getActiveSheetId();
     const { rowsIndexes, columnsIndexes } = data;
     const merges: Maybe<Merge>[][] = [];
@@ -25,18 +17,18 @@ export class MergeClipboardHandler extends AbstractCellClipboardHandler<
       }
       merges.push(mergesInRow);
     }
-    return { merges, sheetId };
+    return merges;
   }
 
   /**
    * Paste the clipboard content in the given target
    */
-  paste(target: ClipboardPasteTarget, content: ClipboardContent, options: ClipboardOptions) {
-    if (options.isCutOperation) {
-      const copiedMerges = content.merges.flat().filter(isDefined);
-      this.dispatch("REMOVE_MERGE", { sheetId: content.sheetId, target: copiedMerges });
+  paste(target: ClipboardPasteTarget, content: Maybe<Merge>[][], options: ClipboardOptions) {
+    if (options.isCutOperation && options.originSheetId) {
+      const copiedMerges = content.flat().filter(isDefined);
+      this.dispatch("REMOVE_MERGE", { sheetId: options.originSheetId, target: copiedMerges });
     }
-    this.pasteFromCopy(target.sheetId, target.zones, content.merges, options);
+    this.pasteFromCopy(target.sheetId, target.zones, content, options);
   }
 
   pasteZone(sheetId: UID, col: HeaderIndex, row: HeaderIndex, merges: Maybe<Merge>[][]) {

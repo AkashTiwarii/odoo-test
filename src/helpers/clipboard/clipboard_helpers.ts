@@ -1,16 +1,21 @@
 import { ClipboardHandler } from "../../clipboard_handlers/abstract_clipboard_handler";
+import { CellValue } from "../../types/cells";
 import {
   ClipboardCellData,
   ClipboardMIMEType,
   ClipboardOptions,
   ClipboardPasteTarget,
+  CompactCellHandlerData,
+  CompactClipboardCell,
   MinimalClipboardData,
   OSClipboardContent,
   ParsedOSClipboardContent,
+  SparseCellHandlerData,
   SpreadsheetClipboardData,
 } from "../../types/clipboard";
+import { Format, FormattedValue } from "../../types/format";
 import { AllowedImageMimeTypes } from "../../types/image";
-import { UID, Zone } from "../../types/misc";
+import { Style, UID, Zone } from "../../types/misc";
 import { SelectionStreamProcessor } from "../../types/selection_stream_processor";
 import { mergeOverlappingZones, positions, union } from "../zones";
 
@@ -118,7 +123,121 @@ function getOSheetDataFromHTML(htmlDocument: Document) {
   const oSheetClipboardData = htmlDocument
     .querySelector("div")
     ?.getAttribute("data-osheet-clipboard");
-  return oSheetClipboardData && JSON.parse(oSheetClipboardData);
+  const parsed = oSheetClipboardData && JSON.parse(oSheetClipboardData);
+  return parsed && expandClipboardData(parsed);
+}
+
+/**
+ * Expand compact clipboard data back to the full format expected by
+ * clipboard handlers.
+ */
+function expandClipboardData(data: Record<string, any>): Record<string, any> {
+  const sheetId = data.sheetId;
+  if (data.cell) {
+    return expandFlatClipboardData(data, sheetId);
+  }
+  return data;
+}
+
+/**
+ * Expand new flat format where handler data is stored directly.
+ * data.cell = [[cell, cell], ...], data.border = { rows, cols, items }, etc.
+ */
+function expandFlatClipboardData(data: Record<string, any>, sheetId: string): Record<string, any> {
+  const cellData = data.cell as CompactCellHandlerData;
+  const styleTable: Style[] = cellData.styleTable;
+  const formatTable: Format[] = cellData.formatTable;
+  const rawCells: (CompactClipboardCell | null)[][] = cellData.cells;
+
+  data.cell = rawCells.map((row) =>
+    row.map((cell) => {
+      if (!cell) {
+        return cell;
+      }
+      // Restore style and format from deduplication tables.
+      const { styleIdx, formatIdx, ...dataToKeep } = cell;
+      const style: Style | undefined = styleIdx !== undefined ? styleTable[styleIdx] : undefined;
+      const format: Format | undefined =
+        formatIdx !== undefined ? formatTable[formatIdx] : undefined;
+
+      // Reconstruct evaluatedCell:
+      // - value: may have been stripped for plain literal cells; derive from content.
+      // - format: may have been stripped when equal to the cell format; fall back to format.
+      const isPlainLiteral = typeof cell.content === "string" && !cell.content.startsWith("=");
+
+      let ecValue: CellValue = null;
+      if (cell.evaluatedCell?.value !== undefined) {
+        ecValue = cell.evaluatedCell.value;
+      } else if (isPlainLiteral) {
+        ecValue = typeof cell.content === "string" ? cell.content : null;
+      }
+      const ecFormat: Format | undefined = cell.evaluatedCell?.format ?? format;
+      let formattedValue: FormattedValue = "";
+      if (ecValue !== null && ecValue !== undefined) {
+        formattedValue = ecValue.toString();
+      } else if (typeof cell.content === "string") {
+        formattedValue = cell.content;
+      }
+
+      return {
+        ...dataToKeep,
+        style,
+        format,
+        evaluatedCell: {
+          value: ecValue,
+          format: ecFormat,
+          formattedValue,
+        },
+      };
+    })
+  );
+
+  // Expand sparse 2D arrays for handlers that use them
+  const sparse2DHandlers = ["border", "merge", "conditionalFormat", "dataValidation", "table"];
+  for (const handlerName of sparse2DHandlers) {
+    const handlerData = data[handlerName];
+    if (handlerData?.items !== undefined) {
+      const defaultValue = getSparse2DDefaultValue(handlerName);
+      data[handlerName] = expandSparse2DArray(handlerData, defaultValue);
+    }
+  }
+
+  return data;
+}
+
+function getSparse2DDefaultValue(handlerName: string): SparseCellHandlerData {
+  switch (handlerName) {
+    case "border":
+      return null;
+    case "merge":
+      return undefined;
+    case "conditionalFormat":
+      return { rules: [] };
+    case "dataValidation":
+      return { rule: undefined };
+    case "table":
+      return {};
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Reconstruct a full 2D array from a sparse { rows, cols, items } representation.
+ */
+function expandSparse2DArray<T>(
+  sparse: { rows: number; cols: number; items: { r: number; c: number; v: T }[] },
+  defaultValue: T
+): T[][] {
+  const array: T[][] = Array.from({ length: sparse.rows }, () =>
+    Array.from({ length: sparse.cols }, () =>
+      typeof defaultValue === "object" && defaultValue !== null ? { ...defaultValue } : defaultValue
+    )
+  );
+  for (const { r, c, v } of sparse.items) {
+    array[r][c] = v;
+  }
+  return array;
 }
 
 /**

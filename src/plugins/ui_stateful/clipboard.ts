@@ -15,17 +15,36 @@ import { getCurrentVersion } from "../../migrations/data";
 import { clipboardHandlersRegistries } from "../../registries/clipboardHandlersRegistries";
 import { _t } from "../../translation";
 import {
+  ClipboardCF,
   ClipboardCopyOptions,
   ClipboardData,
+  ClipboardDV,
   ClipboardMIMEType,
   ClipboardOptions,
+  ClipboardTable,
+  CompactCellHandlerData,
+  CompactClipboardCell,
+  CompactEvaluatedCell,
+  CompactSparse2DArray,
   MinimalClipboardData,
   OSClipboardContent,
+  SparseCellHandlerData,
   SpreadsheetClipboardData,
 } from "../../types/clipboard";
 import { Command, CommandResult, isCoreCommand, LocalCommand } from "../../types/commands";
 import { FileStore } from "../../types/files";
-import { Dimension, HeaderIndex, UID, Zone } from "../../types/misc";
+import { Format } from "../../types/format";
+import {
+  Border,
+  ClipboardCell,
+  Dimension,
+  HeaderIndex,
+  Maybe,
+  Merge,
+  Style,
+  UID,
+  Zone,
+} from "../../types/misc";
 import { GridRenderingContext } from "../../types/rendering";
 import { xmlEscape } from "../../xlsx/helpers/xml_helpers";
 import { UIPlugin, UIPluginConfig } from "../ui_plugin";
@@ -351,7 +370,7 @@ export class ClipboardPlugin extends UIPlugin {
     for (const { handlerName, handler } of handlers) {
       const data = handler.convertTextToClipboardData(clipboardData);
       copiedData[handlerName] = data;
-      const minimalKeys = ["sheetId", "cells", "zones", "figureId"];
+      const minimalKeys = ["figureId"];
       for (const key of minimalKeys) {
         if (data && key in data) {
           copiedData[key] = data[key];
@@ -365,14 +384,24 @@ export class ClipboardPlugin extends UIPlugin {
     handlerName: string;
     handler: ClipboardHandler<any>;
   }[] {
-    const handlersRegistry =
-      "figureId" in data
-        ? clipboardHandlersRegistries.figureHandlers
-        : clipboardHandlersRegistries.cellHandlers;
-    return handlersRegistry.getKeys().map((handlerName) => {
-      const Handler = handlersRegistry.get(handlerName);
+    if ("figureId" in data) {
+      return clipboardHandlersRegistries.figureHandlers.getKeys().map((handlerName) => {
+        const Handler = clipboardHandlersRegistries.figureHandlers.get(handlerName);
+        return { handlerName, handler: new Handler(this.getters, this.dispatch) };
+      });
+    }
+    const cellEntries = clipboardHandlersRegistries.cellHandlers.getKeys().map((handlerName) => {
+      const Handler = clipboardHandlersRegistries.cellHandlers.get(handlerName);
+      return {
+        handlerName,
+        handler: new Handler(this.getters, this.dispatch) as ClipboardHandler<any>,
+      };
+    });
+    const sheetEntries = clipboardHandlersRegistries.sheetHandlers.getKeys().map((handlerName) => {
+      const Handler = clipboardHandlersRegistries.sheetHandlers.get(handlerName);
       return { handlerName, handler: new Handler(this.getters, this.dispatch) };
     });
+    return [...cellEntries, ...sheetEntries];
   }
 
   private isCutAllowedOn(zones: Zone[]) {
@@ -387,8 +416,12 @@ export class ClipboardPlugin extends UIPlugin {
   }
 
   private isPasteAllowed(target: Zone[], copiedData: {}, options: ClipboardOptions) {
-    for (const { handler } of this.selectClipboardHandlers(copiedData)) {
-      const result = handler.isPasteAllowed(this.getters.getActiveSheetId(), target, copiedData, {
+    for (const { handlerName, handler } of this.selectClipboardHandlers(copiedData)) {
+      const handlerData = copiedData[handlerName];
+      if (!handlerData) {
+        continue;
+      }
+      const result = handler.isPasteAllowed(this.getters.getActiveSheetId(), target, handlerData, {
         ...options,
       });
       if (result !== CommandResult.Success) {
@@ -402,7 +435,7 @@ export class ClipboardPlugin extends UIPlugin {
     if (!this.copiedData || !this.copiedData.zones) {
       return false;
     }
-    const { zones } = this.copiedData;
+    const zones = this.copiedData.zones as Zone[];
     for (const zone of zones) {
       if (dimension === "COL" && position <= zone.right) {
         return true;
@@ -420,12 +453,12 @@ export class ClipboardPlugin extends UIPlugin {
     for (const { handlerName, handler } of this.selectClipboardHandlers(clipboardData)) {
       const data = handler.copy(clipboardData, this._isCutOperation, mode);
       copiedData[handlerName] = data;
-      const minimalKeys = ["sheetId", "cells", "zones", "figureId"];
-      for (const key of minimalKeys) {
-        if (data && key in data) {
-          copiedData[key] = data[key];
-        }
-      }
+    }
+    if ("sheetId" in clipboardData) {
+      copiedData["sheetId"] = clipboardData.sheetId;
+    }
+    if ("figureId" in clipboardData) {
+      copiedData["figureId"] = clipboardData.figureId;
     }
     return copiedData;
   }
@@ -456,7 +489,11 @@ export class ClipboardPlugin extends UIPlugin {
         zone.top
       );
     }
-    applyClipboardHandlersPaste(handlers, copiedData, target, options);
+    applyClipboardHandlersPaste(handlers, copiedData, target, {
+      ...options,
+      originSheetId: copiedData.sheetId,
+      originZones: copiedData.zones as Zone[],
+    });
     if (!options?.selectTarget) {
       return;
     }
@@ -545,7 +582,7 @@ export class ClipboardPlugin extends UIPlugin {
   }
 
   private getSheetData(): SpreadsheetClipboardData {
-    const data = {
+    const data: SpreadsheetClipboardData = {
       version: getCurrentVersion(),
     };
     if (this.copiedData && "figureId" in this.copiedData) {
@@ -553,21 +590,22 @@ export class ClipboardPlugin extends UIPlugin {
     }
     return {
       ...data,
-      ...this.copiedData,
+      ...compactData(this.copiedData || {}),
     };
   }
 
   private getPlainTextContent(): string {
-    if (!this.copiedData?.cells) {
+    const cells = this.copiedData?.cell as ClipboardCell[][] | undefined;
+    if (!cells) {
       return "\t";
     }
     return (
-      this.copiedData.cells
-        .map((cells) => {
-          return cells
+      cells
+        .map((row) => {
+          return row
             .map((c) =>
               this.getters.shouldShowFormulas() && c?.compiledFormula
-                ? c?.content || ""
+                ? c.compiledFormula.toFormulaString(this.getters)
                 : c.evaluatedCell?.formattedValue || ""
             )
             .join("\t");
@@ -578,7 +616,7 @@ export class ClipboardPlugin extends UIPlugin {
 
   private async getHTMLContent(): Promise<string> {
     let innerHTML: string = "";
-    const cells = this.copiedData?.cells;
+    const cells = this.copiedData?.cell as ClipboardCell[][] | undefined;
     if (!cells) {
       if (this.copiedData?.figureId) {
         const figureId = this.copiedData.figureId;
@@ -593,22 +631,35 @@ export class ClipboardPlugin extends UIPlugin {
         innerHTML = "\t";
       }
     } else if (cells.length === 1 && cells[0].length === 1) {
-      innerHTML = `${this.getters.getCellText(cells[0][0].position)}`;
+      const zone = (this.copiedData!.zones as Zone[])[0];
+      const pos = {
+        sheetId: this.copiedData!.sheetId!,
+        col: zone.left,
+        row: zone.top,
+      };
+      innerHTML = `${this.getters.getCellText(pos)}`;
     } else if (!cells[0][0]) {
       return "";
     } else {
+      const originZone = (this.copiedData!.zones as Zone[])[0];
+      const originSheetId = this.copiedData!.sheetId!;
       let htmlTable = `<table border="1" style="border-collapse:collapse">`;
-      for (const row of cells) {
+      for (const [r, row] of cells.entries()) {
         htmlTable += "<tr>";
-        for (const cell of row) {
+        for (const [c, cell] of row.entries()) {
           if (!cell) {
             continue;
           }
+          const position = {
+            sheetId: originSheetId,
+            col: originZone.left + c,
+            row: originZone.top + r,
+          };
           const cssStyle = cssPropertiesToCss(
-            cellStyleToCss(this.getters.getCellComputedStyle(cell.position))
+            cellStyleToCss(this.getters.getCellComputedStyle(position))
           );
-          const cellText = this.getters.getCellText(cell.position);
-          htmlTable += `<td style="${cssStyle}">` + xmlEscape(cellText) + "</td>";
+          const cellText = this.getters.getCellText(position);
+          htmlTable += `<td style=\"${cssStyle}\">` + xmlEscape(cellText) + "</td>";
         }
         htmlTable += "</tr>";
       }
@@ -758,17 +809,156 @@ export class ClipboardPlugin extends UIPlugin {
     }
     const { sheetId: copiedSheetId, zones } = this.copiedData;
     const { ctx, thinLineWidth, viewports, sheetId } = renderingContext;
-    if (sheetId !== copiedSheetId || !zones || !zones.length) {
+    if (sheetId !== copiedSheetId || !zones || !(zones as Zone[]).length) {
       return;
     }
     ctx.setLineDash([8, 5]);
     ctx.strokeStyle = SELECTION_BORDER_COLOR;
     ctx.lineWidth = 3.3 * thinLineWidth;
-    for (const zone of zones) {
+    for (const zone of zones as Zone[]) {
       const { x, y, width, height } = viewports.getVisibleRect(sheetId, zone);
       if (width > 0 && height > 0) {
         ctx.strokeRect(x, y, width, height);
       }
     }
   }
+}
+
+// ---------------------------------------------------------------------------
+// Clipboard data compaction helpers
+// ---------------------------------------------------------------------------
+
+/** Sparse 2D array field descriptors for each handler */
+const SPARSE_FIELDS: Record<string, { isNonEmpty: (v: SparseCellHandlerData) => boolean }> = {
+  border: { isNonEmpty: (v: Border | null) => v !== null },
+  merge: { isNonEmpty: (v: Maybe<Merge>) => v !== undefined },
+  conditionalFormat: { isNonEmpty: (v: ClipboardCF) => (v?.rules?.length ?? 0) > 0 },
+  dataValidation: { isNonEmpty: (v: ClipboardDV) => v?.rule !== undefined },
+  table: { isNonEmpty: (v: ClipboardTable) => v !== null },
+};
+
+/**
+ * Create a compact version of clipboard data for HTML serialization.
+ *
+ * This method:
+ * - Strips heavy/redundant fields from cell handler data
+ * - Converts sparse 2D arrays to compact representations (borders, merges, etc.)
+ */
+
+function compactData(copiedData: MinimalClipboardData) {
+  const result: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(copiedData)) {
+    if (value === undefined) {
+      continue;
+    }
+    result[key] = compactHandlerData(key, value);
+  }
+  return result;
+}
+
+function compactHandlerData(handlerName: string, data: unknown) {
+  if (handlerName === "cell") {
+    return compactCellData(data as ClipboardCell[][]);
+  }
+  const sparseDescriptor = SPARSE_FIELDS[handlerName];
+  if (sparseDescriptor) {
+    return compactSparse2DArray(data as SparseCellHandlerData[][], sparseDescriptor.isNonEmpty);
+  }
+  return data;
+}
+
+/**
+ * Strip evaluatedCell.formattedValue, position, and compiledFormula from cells —
+ * they are only needed in-memory. compiledFormula is a large object (tokens,
+ * rangeDependencies, …) that can be reconstructed via the Unsquisher from the
+ * squished `content` field on paste.
+ *
+ * Additionally:
+ * - evaluatedCell.value is stripped for plain literal cells (non-formula, non-squished)
+ *   because the value can be reconstructed from the content string on paste.
+ * - evaluatedCell.format is stripped when identical to the cell's own format field (redundant).
+ * - style and format values are deduplicated: the cell stores an integer index into
+ *   a shared table instead of repeating the full object/string for every cell.
+ */
+function compactCellData(cells: ClipboardCell[][]): CompactCellHandlerData {
+  // Build deduplication tables for style and format.
+  const styleTable: Style[] = [];
+  const formatTable: Format[] = [];
+
+  const styleIndex = (style: Style): number => {
+    const stringifiedStyle = JSON.stringify(style);
+    const idx = styleTable.findIndex((s) => JSON.stringify(s) === stringifiedStyle);
+    if (idx !== -1) {
+      return idx;
+    }
+    styleTable.push(style);
+    return styleTable.length - 1;
+  };
+
+  const formatIndex = (format: Format): number => {
+    const idx = formatTable.indexOf(format);
+    if (idx !== -1) {
+      return idx;
+    }
+    formatTable.push(format);
+    return formatTable.length - 1;
+  };
+
+  const compactedCells: (CompactClipboardCell | null)[][] = cells.map((row) =>
+    row.map((cell) => {
+      if (!cell) {
+        return null;
+      }
+      const { formattedValue, format: ecFormat, ...ecRest } = cell.evaluatedCell;
+      const { compiledFormula, style, format, ...rest } = cell;
+
+      // evaluatedCell.value: drop for plain literal cells (non-formula, non-squished).
+      // These are cells whose content is a plain string not starting with "=".
+      const isPlainLiteral = typeof cell.content === "string" && !cell.content.startsWith("=");
+      const evaluatedCell: CompactEvaluatedCell = isPlainLiteral ? {} : { ...ecRest };
+
+      // evaluatedCell.format: drop when identical to the cell's own format (redundant).
+      if (ecFormat !== undefined && ecFormat !== format) {
+        evaluatedCell.format = ecFormat;
+      }
+
+      const result: CompactClipboardCell = { ...rest, evaluatedCell };
+
+      // Deduplicate style and format.
+      if (style !== undefined && style !== null) {
+        result.styleIdx = styleIndex(style);
+      }
+      if (format !== undefined) {
+        result.formatIdx = formatIndex(format);
+      }
+
+      return result;
+    })
+  );
+
+  return { cells: compactedCells, styleTable, formatTable };
+}
+
+/**
+ * Replace a 2D array with a compact { rows, cols, items } object
+ * that only stores non-empty entries.
+ */
+function compactSparse2DArray<T extends SparseCellHandlerData>(
+  array2D: T[][],
+  isNonEmpty: (entry: T) => boolean
+): CompactSparse2DArray<T> {
+  if (!array2D?.length) {
+    return { rows: 0, cols: 0, items: [] };
+  }
+  const rows = array2D.length;
+  const cols = array2D[0]?.length ?? 0;
+  const items: { r: number; c: number; v: T }[] = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < array2D[r].length; c++) {
+      if (isNonEmpty(array2D[r][c])) {
+        items.push({ r, c, v: array2D[r][c] });
+      }
+    }
+  }
+  return { rows, cols, items };
 }

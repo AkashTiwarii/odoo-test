@@ -4,16 +4,16 @@ import { ClipboardCellData, ClipboardCopyOptions, ClipboardOptions } from "../ty
 import { HeaderIndex, UID, Zone } from "../types/misc";
 import { ClipboardHandler } from "./abstract_clipboard_handler";
 
-export class AbstractCellClipboardHandler<T, T1> extends ClipboardHandler<T> {
+export class AbstractCellClipboardHandler<T> extends ClipboardHandler<T[][]> {
   copy(
     data: ClipboardCellData,
     isCutOperation: boolean,
     mode: ClipboardCopyOptions = "copyPaste"
-  ): T | undefined {
+  ): T[][] | undefined {
     return;
   }
 
-  pasteFromCopy(sheetId: UID, target: Zone[], content: T1[][], options?: ClipboardOptions) {
+  pasteFromCopy(sheetId: UID, target: Zone[], content: T[][], options?: ClipboardOptions) {
     if (target.length === 1) {
       // in this specific case, due to the isPasteAllowed function:
       // state.cells can contain several cells.
@@ -39,7 +39,7 @@ export class AbstractCellClipboardHandler<T, T1> extends ClipboardHandler<T> {
     sheetId: UID,
     col: HeaderIndex,
     row: HeaderIndex,
-    data: T1[][],
+    data: T[][],
     clipboardOptions?: ClipboardOptions
   ) {}
 }

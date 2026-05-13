@@ -87,7 +87,11 @@ export class DataCleanupPlugin extends UIPlugin {
       bottom: zone.top,
     };
 
-    handler.paste({ zones: [zonePasted], sheetId }, data, { isCutOperation: false });
+    handler.paste({ zones: [zonePasted], sheetId }, data, {
+      isCutOperation: false,
+      originSheetId: sheetId,
+      originZones: rowsToKeep,
+    });
 
     const remainingZone = {
       left: zone.left,
